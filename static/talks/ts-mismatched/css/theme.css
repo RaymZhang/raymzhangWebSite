@@ -1,0 +1,130 @@
+/* Light theme, metropolis-inspired (dark teal ink, orange accent). */
+:root {
+  --ink: #23373B;
+  --muted: #6b7c80;
+  --accent: #EB811B;
+  --a1: #14867A;
+  --a2: #EB811B;
+  --prior: #C62828;
+  --bg: #FAFAFA;
+  --card: #ffffff;
+  --font: "Fira Sans", "Source Sans Pro", "Source Sans 3", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #e9ecec; overflow: hidden; font-family: var(--font); color: var(--ink); }
+
+#deck {
+  position: absolute; left: 50%; top: 50%;
+  width: 1600px; height: 900px;
+  transform-origin: 50% 50%;
+  background: var(--bg);
+  overflow: hidden;
+  box-shadow: 0 0 40px rgba(0,0,0,0.08);
+}
+section.slide {
+  position: absolute; inset: 0;
+  padding: 40px 80px 60px 80px;
+  display: none;
+  flex-direction: column;
+  font-size: 34px; line-height: 1.35;
+}
+section.slide.active { display: flex; animation: slidein 0.45s ease-out; }
+@keyframes slidein { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+section.slide > h2 {
+  margin: 0 0 18px 0; font-size: 52px; font-weight: 600; letter-spacing: -0.5px;
+  padding-bottom: 12px; border-bottom: 3px solid var(--accent);
+  display: flex; align-items: baseline; gap: 18px;
+}
+section.slide > h2 .part { font-size: 24px; font-weight: 500; color: var(--muted); margin-left: auto; letter-spacing: 1px; text-transform: uppercase; }
+
+.row { display: flex; gap: 40px; flex: 1; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.grow { flex: 1; }
+.center { align-items: center; justify-content: center; text-align: center; }
+.muted { color: var(--muted); }
+.small { font-size: 26px; }
+.tiny { font-size: 20px; }
+.big { font-size: 46px; }
+.huge { font-size: 64px; font-weight: 600; }
+.accent { color: var(--accent); }
+.c-a1 { color: var(--a1); font-weight: 600; }
+.c-a2 { color: var(--a2); font-weight: 600; }
+.c-prior { color: var(--prior); font-weight: 600; }
+b, strong { font-weight: 600; }
+
+ul.clean { list-style: none; padding: 0; margin: 0; }
+ul.clean li { margin: 0 0 16px 0; padding-left: 34px; position: relative; }
+ul.clean li::before { content: ""; position: absolute; left: 4px; top: 0.5em; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+
+.card {
+  background: var(--card); border-radius: 18px; padding: 26px 32px;
+  box-shadow: 0 4px 18px rgba(35,55,59,0.10); border-top: 6px solid var(--accent);
+}
+.card.a1 { border-top-color: var(--a1); }
+.card.a2 { border-top-color: var(--a2); }
+.card.prior { border-top-color: var(--prior); }
+.card h3 { margin: 0 0 10px 0; font-size: 32px; }
+.formula { font-size: 36px; text-align: center; margin: 8px 0; }
+.box { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 20px; background: #fff7ef; }
+
+.fragment { opacity: 0; transform: translateY(12px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.fragment.visible { opacity: 1; transform: none; }
+
+/* scenes */
+.scene-host { position: relative; }
+.scene-host canvas { position: absolute; left: 0; top: 0; }
+.scene-overlay { position: absolute; inset: 0; pointer-events: none; }
+.scene-label { position: absolute; left: 0; top: 0; white-space: nowrap; transition: none; }
+.controls { pointer-events: auto; display: flex; align-items: center; gap: 14px; font-size: 26px; }
+.controls input[type=range] { width: 340px; accent-color: var(--accent); }
+
+/* chrome */
+#progress { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--accent); transition: width 0.4s ease; z-index: 5; }
+#slidenum { position: absolute; right: 26px; bottom: 16px; font-size: 20px; color: var(--muted); z-index: 5; }
+#footer { position: absolute; left: 80px; bottom: 16px; font-size: 20px; color: var(--muted); z-index: 5; }
+body.paused #deck::after { content: "❚❚"; position: absolute; right: 26px; top: 20px; color: var(--muted); font-size: 22px; }
+body.recording #deck::before { content: ""; position: absolute; left: 10px; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: #d00; z-index: 9; }
+
+/* title slide */
+.title-slide { justify-content: flex-start; }
+.title-slide h1 { font-size: 58px; line-height: 1.1; margin: 40px 0 10px 0; font-weight: 600; letter-spacing: -1px; white-space: nowrap; }
+.title-slide .subtitle { font-size: 38px; color: var(--muted); margin-bottom: 0; }
+.title-slide .author { font-size: 32px; }
+/* where and when the talk is given: change it for each event */
+.title-slide .venue { font-size: 28px; color: var(--accent); font-weight: 500; margin-top: 18px; }
+.title-slide .rule { width: 520px; height: 4px; background: var(--accent); margin: 18px 0 26px; }
+.qr { display: flex; gap: 30px; align-items: flex-end; }
+.qr figure { margin: 0; text-align: center; font-size: 18px; color: var(--muted); }
+.qr img { width: 130px; height: 130px; image-rendering: pixelated; display: block; }
+
+img.fig { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+
+/* print / PDF: every slide on its own 1600x900 page */
+body.print { overflow: visible; height: auto; background: #fff; }
+body.print #deck { position: static; transform: none; height: auto; box-shadow: none; overflow: visible; }
+body.print section.slide { position: relative; display: flex; width: 1600px; height: 900px; page-break-after: always; break-after: page; animation: none; overflow: hidden; }
+body.print .fragment { opacity: 1; transform: none; transition: none; }
+body.print #progress, body.print #slidenum { display: none; }
+body.print .controls { display: none; }
+@page { size: 1600px 900px; margin: 0; }
+@media print { html, body { overflow: visible !important; height: auto !important; } }
+
+aside.notes { display: none !important; }
+
+/* never break an inline formula across lines */
+.katex { white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+
+/* algorithm steps revealed by a scene (Thompson sampling slide) */
+.steps { display: flex; flex-direction: column; gap: 8px; font-size: 31px; }
+.steps .step { opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s, background .4s; padding: 8px 14px; border-radius: 10px; border-left: 6px solid transparent; line-height: 1.3; }
+.steps .step.shown { opacity: 1; transform: none; }
+.steps .step.now { background: #fff1e3; border-left-color: var(--accent); }
+body.print .steps .step { opacity: 1; transform: none; }
+
+/* black screen (clicker "blank" button: b or .) and key tester (k) */
+#blackout { position: fixed; inset: 0; background: #000; z-index: 100; display: none; cursor: none; }
+body.black #blackout { display: block; }
+#keytest { position: fixed; left: 20px; top: 20px; z-index: 101; background: rgba(35,55,59,.92); color: #fff; font: 22px/1.4 monospace; padding: 12px 18px; border-radius: 10px; display: none; max-width: 520px; }
+body.keytest #keytest { display: block; }

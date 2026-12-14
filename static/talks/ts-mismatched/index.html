@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When knowing the structure can make things worse — Thompson sampling and the mismatched sampling paradox</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="artifact-thumbnail" href="img/thumb.png">
+<meta name="claude:search" content="A 10-minute slide deck on Thompson sampling for combinatorial bandits and the mismatched sampling paradox, for first-year PhD students. Light, keyboard-driven slides with live canvas animations of Bayesian posteriors, a drug-set bandit, and a race between Bernoulli and Gaussian Thompson sampling. Similar to a reveal.js or manim-style math talk.">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/theme.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/auto-render.min.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/sims.js"></script>
+<script src="js/deck.js"></script>
+</head>
+<body>
+<div id="deck">
+
+<!-- ============================== TITLE ============================== -->
+<section class="slide title-slide" data-title="Title" data-time="0:20">
+  <h1>When knowing the structure can make things worse</h1>
+  <div class="subtitle">Thompson sampling and the mismatched sampling paradox</div>
+  <div class="rule"></div>
+  <div class="row">
+    <div class="col" style="flex: 1;">
+      <div class="author"><b>Raymond Zhang</b></div>
+      <div class="muted small">joint work with Richard Combes · NeurIPS 2024</div>
+      <div class="venue">Journée d’accueil des doctorants STIC</div>
+      <div class="qr" style="margin-top: 36px;">
+        <figure><img src="img/arxiv.png" alt="arXiv QR code"><figcaption>arXiv:2410.05441</figcaption></figure>
+        <figure><img src="img/Code.png" alt="Code QR code"><figcaption>code</figcaption></figure>
+      </div>
+    </div>
+    <div class="col" style="flex: 1.3;">
+      <div data-scene="title" class="grow"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<!-- ============================== PART 1 ============================== -->
+<section class="slide" data-title="A clinical trial" data-time="0:50">
+  <h2>A clinical trial <span class="part">Part 1 · Bandits</span></h2>
+  <div class="row">
+    <div class="col" style="width: 560px; justify-content: center;">
+      <ul class="clean">
+        <li>Patients arrive one by one: $t = 1, 2, \dots, T$</li>
+        <li>We give a drug $A_t \in \{1,\dots,d\}$</li>
+        <li>Drug $a$ cures with an <b>unknown</b> probability: $\mu_a = \mathbb{P}(\{X(a) = 1 \})$</li>
+        <li class="fragment">We only see the outcome of the drug we gave: $X_t(A_t) \in \{0,1\}$
+          <div class="box small" style="margin-top: 12px;"><b>Bandit feedback</b>: no information about the drugs we didn't give.</div></li>
+      </ul>
+    </div>
+    <div data-scene="clinic" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Regret" data-time="0:40">
+  <h2>Measuring success: regret <span class="part">Part 1 · Bandits</span></h2>
+  <div class="row">
+    <div class="col" style="width: 560px; justify-content: center;">
+      <p style="margin: 0;">Compare with an <b>oracle</b> who knows the best drug from day one.</p>
+      <div class="formula">$$\mathcal{R}_T = \underbrace{T \max_a \mu_a}_{\text{oracle}} \;-\; \underbrace{\mathbb{E}\Big[\sum_{t=1}^{T} \mu_{A_t}\Big]}_{\text{us}}$$</div>
+      <p class="fragment" style="margin: 0;">It is the expected number of <b>suboptimal actions</b> because we had to learn.</p>
+      <p class="fragment" style="margin: 0; white-space: nowrap;">Bad: $\mathcal{R}_T \propto T$. &nbsp; Good: $\mathcal{R}_T \propto \log T$.</p>
+    </div>
+    <div data-scene="regret" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Sets of drugs" data-time="0:45">
+  <h2>Combinatorial bandits: a set of drugs <span class="part">Part 1 · Bandits</span></h2>
+  <div class="row">
+    <div class="col" style="width: 660px; justify-content: center;">
+      <ul class="clean" style="font-size: 30px;">
+        <li>Give a set of $m$ drugs among $d$: &nbsp;$A_t \in \mathcal{A} \subset \{0,1\}^d$</li>
+        <li>Reward: number of drugs that work, $A_t^\top X_t$</li>
+        <li>We see each drug of the set: $A_t \odot X_t$</li>
+        <li class="fragment">Regret: $\mathcal{R}_T = T \max_{a \in \mathcal{A}} a^\top \mu - \mathbb{E}\big[\sum_t A_t^\top X_t\big]$</li>
+        <li class="fragment">Huge number of sets: $d = 40$, $m = 20$ gives $\binom{40}{20} \approx 1.4 \times 10^{11}$</li>
+      </ul>
+    </div>
+    <div data-scene="cocktail" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Explore vs exploit" data-time="0:45">
+  <h2>Exploration vs exploitation <span class="part">Part 1 · Bandits</span></h2>
+  <div class="row">
+    <div class="col" style="width: 520px; justify-content: center;">
+      <div class="card a2"><h3>Exploit</h3>give what <i>looks</i> best now</div>
+      <div class="card a1"><h3>Explore</h3>try something else, to learn</div>
+      <p class="fragment small" style="margin: 0;">Too greedy: stuck on a bad drug.<br>Too curious: trials wasted on bad drugs.<br>Both miss a <b>constant fraction</b> of cures.</p>
+    </div>
+    <div data-scene="dilemma" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<!-- ============================== PART 2 ============================== -->
+<section class="slide" data-title="Bayesian update" data-time="1:00">
+  <h2>Being Bayesian about one drug <span class="part">Part 2 · Thompson sampling</span></h2>
+  <div class="row">
+    <div class="col" style="width: 560px; justify-content: center;">
+      <div><span class="c-prior">Prior</span>: before any patient, $\mu \sim \mathrm{Uniform}[0,1]$</div>
+      <div><b>Likelihood</b>: $\mathbb{P}(X = 1 \mid \mu) = \mu$</div>
+      <div><b>Posterior</b> $\propto$ likelihood $\times$ prior:</div>
+      <div class="formula">$$p(\mu \mid \text{data}) \propto \mu^{S}(1-\mu)^{F}$$</div>
+      <div class="small muted">$S$ cures, $F$ failures: a $\mathrm{Beta}(S+1, F+1)$ distribution.<br>Beta and Bernoulli are <b>conjugate</b>: <br> the posterior stays a Beta.</div>
+      <div class="fragment box small">The posterior is our <b>uncertainty</b></div>
+    </div>
+    <div data-scene="beta" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Thompson sampling" data-time="1:15">
+  <h2>Thompson sampling (1933) <span class="part">Part 2 · Thompson sampling</span></h2>
+  <div class="row">
+    <div class="col" style="width: 620px; justify-content: center; gap: 22px;">
+      <div class="card steps">
+        <div class="step" data-step="1">1. <b>Sample</b> a plausible world:<br>$\quad\theta_t \sim$ posterior</div>
+        <div class="step" data-step="2">2. <b>Act greedily</b> in it:<br>$\quad A_t \in \arg\max_a \theta_t(a)$</div>
+        <div class="step" data-step="3">3. <b>Observe</b>, update the posterior.</div>
+      </div>
+      <div class="fragment small">The uncertainty of the posterior guides our exploration.</div>
+      <div class="fragment small">Optimal in many settings! <span class="muted tiny">(Kaufmann, Korda, Munos 2012; Agrawal, Goyal 2012)</span></div>
+      <div class="fragment small box">Sets of drugs: $A_t \in \arg\max_{a \in \mathcal{A}} a^\top \theta_t$, with a $\mathrm{Beta}$ posterior per drug: <b>B-CTS</b>.</div>
+    </div>
+    <div data-scene="ts" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="The trap" data-time="1:15">
+  <h2>The trap: two good sets of drugs <span class="part">Part 2 · Thompson sampling</span></h2>
+  <div class="row" style="gap: 24px;">
+    <div class="col" style="width: 470px; gap: 14px; justify-content: center;">
+      <div class="card a1 small"><b class="c-a1">$a^1$</b>: drugs $(1,..,m)$, <br> each cures w.p. $\mu_1 = 0.9$.<br><i>Best, but never tried yet.</i></div>
+      <div class="card a2 small"><b class="c-a2">$a^2$</b>: drugs $(m{+}1,..,2m)$, $\mu_2 = 0.8$.<br><i>Good, and given first.</i></div>
+      <div class="small">Posterior of the total cure count $a^\top\theta$ of each set: a sum of $m$ Betas.</div>
+      <div class="fragment small box">Sum of $m$ uniforms concentrates at $m/2$: <b>overconfident</b> about a set we never tried!</div>
+    </div>
+    <div data-scene="trap" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="How stuck?" data-time="0:30">
+  <h2>How long are we stuck? <span class="part">Part 2 · Thompson sampling</span></h2>
+  <div class="row" style="gap: 20px;">
+    <figure class="col center grow" style="margin: 0;"><img class="fig" src="img/2paths_ECDF_delta02_m6_l0.png" alt="ECDF of the first optimal play time, m = 6"><figcaption class="small">$m = 6$</figcaption></figure>
+    <figure class="col center grow" style="margin: 0;"><img class="fig" src="img/2paths_ECDF_delta02_m14_l0.png" alt="ECDF of the first optimal play time, m = 14"><figcaption class="small">$m = 14$</figcaption></figure>
+  </div>
+  <div class="small muted" style="text-align: center;">Probability that the best set has been played by time $t$.</div>
+  <div class="fragment big" style="text-align: center; margin-top: 10px;">$m = 30$: stuck for longer than <b class="accent">the age of the universe</b>.</div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<!-- ============================== PART 3 ============================== -->
+<section class="slide" data-title="The fix" data-time="1:15">
+  <h2>The fix: put prior mass everywhere <span class="part">Part 3 · The paradox</span></h2>
+  <div class="row" style="gap: 24px;">
+    <div class="col" style="width: 470px; gap: 14px; justify-content: center;">
+      <div class="small">Pretend the outcomes are <b>Gaussian</b>, although they are $0/1$:</div>
+      <ul class="clean small">
+        <li>Gaussian likelihood</li>
+        <li><b>Flat prior on all of $\mathbb{R}$</b>, even impossible values $\mu < 0$ or $\mu > 1$</li>
+        <li>Posterior of drug $i$: Gaussian centred at $\hat\mu_{t-1,i}$, width $\propto 1/\sqrt{N_{t-1,i}}$</li>
+      </ul>
+      <div class="fragment small box">This posterior <b>forces exploration</b> of never-tried drugs, and <b>centres</b> around the true values.</div>
+    </div>
+    <div data-scene="gauss" class="grow"></div>
+  </div>
+  <aside class="notes">
+    <!--
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Race" data-time="1:00">
+  <h2>Race on the same patients <span class="part">Part 3 · The paradox</span></h2>
+  <div data-scene="race" class="grow"></div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Experiments" data-time="0:30">
+  <h2>In the paper <span class="part">Part 3 · The paradox</span></h2>
+  <div class="row" style="gap: 20px;">
+    <figure class="col center grow" style="margin: 0;"><img class="fig" src="img/regretT.png" alt="Average regret over time"><figcaption class="small">Average regret over time</figcaption></figure>
+    <figure class="col center grow" style="margin: 0;"><img class="fig" src="img/finalmeanregret.png" alt="Final regret as a function of m"><figcaption class="small">Final regret as a function of $m$</figcaption></figure>
+  </div>
+  <div class="fragment small" style="text-align: center;">Theorem: Gaussian TS has regret <b>polynomial</b> in $d$ and $m$, and $\approx \log T$, for any bounded rewards.</div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="The paradox" data-time="0:45">
+  <h2>The mismatched sampling paradox <span class="part">Part 3 · The paradox</span></h2>
+  <div class="row" style="gap: 40px; flex: 0 0 auto; margin-top: 20px;">
+    <div class="card prior grow"><h3>Learner 1: "I know the model"</h3>
+      Bernoulli likelihood, prior on $[0,1]^d$<br><span class="muted small">(uniform or Jeffreys)</span>
+      <div class="big c-prior" style="margin-top: 14px;">Exponential regret</div></div>
+    <div class="card a1 grow"><h3>Learner 2: "Everything is Gaussian"</h3>
+      Gaussian likelihood, flat prior on $\mathbb{R}^d$<br><span class="muted small">(mismatched)</span>
+      <div class="big c-a1" style="margin-top: 14px;">Polynomial regret</div></div>
+  </div>
+  <div class="fragment big" style="text-align: center; margin-top: 50px;">Using <b>more</b> knowledge made things <b class="accent">exponentially worse</b>.</div>
+  <div class="fragment small" style="text-align: center; margin-top: 20px;">The "correct" prior made us <b>overconfident</b> about what we had never tried.<br>Putting mass even on impossible values kept us <b>exploring</b>.</div>
+  <aside class="notes">
+    <!-- 
+    -->
+  </aside>
+</section>
+
+<section class="slide" data-title="Message" data-time="0:30">
+  <div class="col center grow" style="gap: 30px;">
+    <div class="huge">Have fun during your PhD.</div>
+  </div>
+  <div class="row" style="flex: 0 0 auto; align-items: flex-end;">
+    <div class="col grow small">
+      <div><b>Thank you!</b></div>
+      <div class="muted tiny">Zhang &amp; Combes, <i>Thompson Sampling for Combinatorial Bandits: Polynomial Regret and Mismatched Sampling Paradox</i>, NeurIPS 2024</div>
+    </div>
+    <div class="qr">
+      <figure><img src="img/arxiv.png" alt="arXiv QR code"><figcaption>arXiv:2410.05441</figcaption></figure>
+      <figure><img src="img/Code.png" alt="Code QR code"><figcaption>code</figcaption></figure>
+    </div>
+  </div>
+  <aside class="notes">
+    <!-- 
+  
+    -->
+  </aside>
+</section>
+
+<div id="progress"></div>
+<div id="slidenum"></div>
+</div>
+</body>
+</html>

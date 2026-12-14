@@ -31,6 +31,9 @@ links:
     url: https://arxiv.org/abs/2410.05441
   - type: code
     url: https://github.com/RaymZhang/CTS-Mismatched-Paradox
+  - type: slides
+    url: /talks/ts-mismatched/
+    label: Talk for first-year PhDs
 title: "Thompson Sampling For Combinatorial Bandits: Polynomial Regret and
   Mismatched Sampling Paradox"
 doi: ""
@@ -47,3 +50,8 @@ url_slides: ""
 publishDate: 2024-12-01T00:00:00.000Z
 url_poster: ""
 ---
+
+**Talk.** [When knowing the structure can make things worse](/talks/ts-mismatched/) is a
+10-minute talk on this paper for first-year PhD students, given at the *Journée d’accueil des
+doctorants STIC*. The slides run in the browser, with live animations of the bandit
+simulations ([PDF version](/talks/ts-mismatched/talk.pdf)).
