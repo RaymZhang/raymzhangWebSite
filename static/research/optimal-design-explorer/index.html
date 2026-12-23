@@ -1,137 +1,91 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- claude 2026-12-23. Optimal designs for pure exploration in a Gaussian linear bandit on the unit ball (sigma = 1), seen in the plane of mu. Self-contained, offline.
+Three problems: estimate ||mu|| with a relative or an absolute error eps, or find an eps-best action of the sphere. Nothing is simulated: everything is computed exactly in the page.
+  value of a design V for an answer:  D_V = 1/2 min { ||lambda - mu||_V^2 : lambda for which the answer is wrong },   D(mu) = max over designs and correct answers,   T*(mu) = 1/D(mu).
+The maths is the CORE block (squared distances there, without the 1/2: the page halves them for display). Closed forms for designs aligned with mu, exact search of the closest
+alternatives otherwise, Nelder-Mead on a concave problem for the best design of an off-centre action.
+Check of the CORE block against brute force, and of the sentences of the presets: node check_optimal_design_explorer.js -->
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Optimal design explorer</title>
-<meta name="claude:search" content="Interactive geometry of fixed-confidence pure exploration in a Gaussian linear bandit on the unit ball. Drag the parameter, choose a tolerance, an answer and a sampling design, and see the alternatives, the largest design ellipse that avoids them, and the resulting characteristic time. Covers norm estimation with a relative or an absolute error, and the epsilon-best action on the sphere. Resembles a scientific figure with live sliders.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a scientific figure that people play with, exact and quiet
-   IDEA a plate from a geometry textbook: the plane through mu, alternatives inked, the design as an ellipse
-   PICTURE the plane, large, with the norm axis beneath it; two small value curves at the side
-   COLOUR white ground, ink #10131a, carmine for alternatives, prussian blue for the design and mu
-   TYPE Literata for everything, numbers in tabular figures
-   LAYOUT laptop: plate left (60%), controls and readouts right; phone: title, plate, controls */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5b6170,#9aa1b2);--rule:light-dark(#d9dce3,#2b303b);--car:light-dark(#c1121f,#ff5a66);--carT:light-dark(#f8dadd,#3a1418);--pru:light-dark(#0b4f8a,#6fb3ff);--pruT:light-dark(#e3eef8,#132638);--panel:light-dark(#f7f8fa,#151922)}
+/* theme of the explorers: light-dark() tokens. a1 design, a2 alternatives, a3 answer, a4 correct answers, a0 isotropic design, par the parameter */
+:root{--bg:light-dark(#ffffff,#0f1217);--panel:light-dark(#fbfbfd,#151922);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5b6170,#9aa1b2);--rule:light-dark(#d9dce3,#2b303b);
+--a0:light-dark(#5b6170,#aab2c5);--a1:light-dark(#0b4f8a,#6db3f2);--a2:light-dark(#c1121f,#ff5a66);--a3:light-dark(#8a5a00,#e8b04a);--a4:light-dark(#1d7a4f,#4fd39a);--par:light-dark(#a0108a,#ff8be0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
-.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
-h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:600}
-.lede{margin:0;color:var(--mute);max-width:70ch}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 20px;flex-wrap:wrap}
-.mode{display:inline-flex;flex:none;border:1px solid var(--rule);border-radius:24px;padding:3px}
-.mode button{font:inherit;font-size:15px;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:transparent;color:var(--ink);cursor:pointer}
-.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.mode button:focus-visible{outline:2px solid var(--pru);outline-offset:2px}
-.simple .adv,.so{display:none!important}.simple .so{display:revert!important}.simple .charts{grid-template-columns:minmax(0,1fr)}
-.eq{white-space:nowrap}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
-.tabs button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
-.tabs button[aria-pressed=true]{background:var(--pru);border-color:var(--pru);color:var(--bg)}
-.tabs button:focus-visible,input:focus-visible{outline:2px solid var(--pru);outline-offset:2px}
-.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
-.plate{position:relative;aspect-ratio:1/1;width:min(100%,78vh);margin-inline:auto;touch-action:none;cursor:grab;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,'Times New Roman',serif;overflow-x:clip}
+.band{padding:clamp(14px,2.2vw,28px) max(3vw,14px)}
+h1{font-size:clamp(24px,3vw,36px);line-height:1.1;letter-spacing:-.015em;margin:0;font-weight:600}
+.top,.row{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}.top{justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:24px;padding:3px}
+button,select,input{font:inherit;font-size:15px;color:var(--ink)}
+.seg button{white-space:nowrap;min-height:36px;padding:0 15px;border:0;border-radius:20px;background:transparent;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn,select{min-height:40px;padding:0 14px;border:1px solid var(--rule);border-radius:21px;background:var(--panel);cursor:pointer;max-width:100%}
+:is(button,select,input,summary):focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(14px,2vw,28px);align-items:start;padding-top:0}
+.plate{position:relative;aspect-ratio:1/1;width:min(100%,82vh);margin-inline:auto;border:1px solid var(--rule);border-radius:6px;overflow:hidden;touch-action:none}
 .plate canvas{position:absolute;inset:0;width:100%;height:100%}
-.strip{height:74px;position:relative;margin-top:10px;touch-action:none;cursor:ew-resize}
-.strip svg{position:absolute;inset:0;width:100%;height:100%}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font-size:14px;color:var(--mute)}
-.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border-radius:2px}
-.legend i.ln{width:24px;height:0;border-radius:0;vertical-align:4px}
-.legend i.dt{border-radius:50%;width:12px;height:12px;margin-right:3px}
-.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px}
-.panel+.panel{margin-top:14px}
-.panel h2{font-size:17px;margin:0 0 8px;font-weight:600}
-.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px;margin:4px 0}
-.ctl label{font-size:15px}
-.ctl output{font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
-input[type=range]{width:100%;height:44px;accent-color:var(--pru);background:transparent}
-input[type=range]:disabled{opacity:.4}
-.chk{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;cursor:pointer}
-.chk input{width:20px;height:20px;accent-color:var(--pru)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-td{padding:5px 0;border-bottom:1px solid var(--rule);vertical-align:top}
-td+td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
-tr:last-child td{border:0}
-.big td{font-size:18px;font-weight:600}
-.note{font-size:14px;color:var(--mute);margin:8px 0 0}
-.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
-.chart{height:150px;position:relative}
-.chart svg{position:absolute;inset:0;width:100%;height:100%}
-.chart h3{font-size:14px;font-weight:600;margin:0 0 2px}
-svg text{font:13px Literata,Georgia,serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
-.read p{max-width:70ch}
+.strip{height:78px;margin-top:10px;touch-action:none;cursor:ew-resize}.strip svg{width:100%;height:100%;display:block}
+.strip text{font:13px Literata,Georgia,serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+#msg{min-height:3em;margin:10px 0 8px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 16px}.panel+.panel{margin-top:12px}
+.panel h2{font-size:16px;margin:0 0 6px;font-weight:600}
+.leg{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:0 14px}
+.leg label,.chk{display:flex;align-items:center;gap:8px;min-height:33px;font-size:14.5px;cursor:pointer;line-height:1.25}
+:is(.leg,.chk) input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--a1)}.leg svg{flex:none}
+.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;align-items:center;gap:8px;font-size:15px}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums}input[type=range]{width:100%;height:36px;accent-color:var(--a1)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums;margin-top:8px}
+td{padding:4px 0 4px 8px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}td:first-child{text-align:left;padding-left:4px}tr:last-child td{border:0}
+tr.on td{background:color-mix(in srgb,var(--a1) 16%,transparent);font-weight:600}tr.on td:last-child{padding-right:4px}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}.pred{margin:0;font-size:15px}
+.chart canvas{width:100%;display:block;aspect-ratio:2.5}
+.eq{white-space:nowrap}summary{cursor:pointer;font-weight:600}details p{max-width:75ch}
+.simple .adv{display:none!important}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.charts{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:6.5em minmax(0,1fr) 3.8em}}
-</style>
-</head>
-<body>
-<header class="band" style="padding-bottom:0">
-  <div class="top">
-    <h1>Optimal design explorer</h1>
-    <div class="mode" role="group" aria-label="Version of the page"><button id="mode-simple" data-m="simple">Simple</button><button id="mode-adv" data-m="adv">Advanced</button></div>
-  </div>
-  <p class="lede">Gaussian linear bandit on the unit ball, unit noise. Drag the parameter μ, pick a tolerance and an answer<span class="adv"> (and a dimension and a design)</span>, and watch the alternatives, the largest design ellipse that avoids them, and the value <i>D</i> that sets the sample complexity <span class="eq"><i>T</i>*(μ) log(1/δ)</span>.</p>
-  <div class="tabs" role="group" aria-label="Problem">
-    <button id="tab-mult" data-p="mult">Norm, relative error</button>
-    <button id="tab-add" data-p="add">Norm, absolute error</button>
-    <button id="tab-cap" data-p="cap">ε-best action</button>
-  </div>
-</header>
-<main class="band grid">
-  <section>
-    <div class="plate" id="plate"><canvas id="cv"></canvas></div>
-    <div class="strip" id="strip" aria-label="Norm axis: drag the answer"><svg id="sv"></svg></div>
-    <div class="legend" id="legend">
-      <span><i style="background:var(--carT);border:1px solid var(--car)"></i>alternatives of the answer (in this plane)</span>
-      <span><i style="background:var(--pru)"></i>design ellipse at the distance of the closest alternative</span>
-      <span><i class="ln" style="border-top:2px dotted var(--pru)"></i>direction <var>v</var> of the design, which gets the weight ω</span>
-      <span><i style="border:2px solid var(--ink);border-radius:50%"></i>answer</span>
-      <span><i class="ln" style="border-top:1.5px dashed var(--mute)"></i>unit sphere</span>
-      <span class="adv"><i class="dt" style="background:var(--car)"></i><i class="dt" style="border:2px solid var(--car)"></i>closest alternatives: in this plane, off it (projection)</span>
-      <span class="so"><i class="dt" style="background:var(--car)"></i>closest alternatives</span>
-      <span class="iso-l adv"><i class="ln" style="border-top:2px solid var(--mute)"></i>isotropic design <var>I<sub>d</sub></var>/<var>d</var>, at its own closest alternatives (grey dots)</span>
-      <span class="iso-l adv"><i class="ln" style="border-top:3px dotted var(--mute)"></i>isotropic design at the level of this design</span>
-    </div>
-  </section>
-  <aside>
-    <div class="panel">
-      <h2>Question</h2>
-      <div class="ctl"><label for="eps">tolerance ε</label><input id="eps" type="range" min="0.02" max="0.6" step="0.01"><output id="eps-o"></output></div>
-      <div class="ctl adv"><label for="dim">dimension d</label><input id="dim" type="range" min="2" max="50" step="1"><output id="dim-o"></output></div>
-      <div class="ctl"><label for="ans" id="ans-l">answer i</label><input id="ans" type="range" min="0" max="1" step="0.001"><output id="ans-o"></output></div>
-      <label class="chk"><input id="optA" type="checkbox">always the best answer</label>
-    </div>
-    <div class="panel adv">
-      <h2>Design</h2>
-      <div class="ctl"><label for="om">weight ω</label><input id="om" type="range" min="0.001" max="0.999" step="0.001"><output id="om-o"></output></div>
-      <div class="ctl"><label for="tilt">tilt from μ</label><input id="tilt" type="range" min="-90" max="90" step="1"><output id="tilt-o"></output></div>
-      <label class="chk"><input id="optD" type="checkbox">always the optimal design</label>
-      <label class="chk"><input id="iso" type="checkbox">show the isotropic design</label>
-      <p class="note">The design plays a unit vector <i>v</i> (the dotted blue segment through μ) with probability ω, and each of the <span class="eq"><i>d</i>−1</span> orthogonal directions with probability <span class="eq">(1−ω)/(<i>d</i>−1)</span>.</p>
-    </div>
-    <div class="panel"><table id="tbl"></table><p class="note" id="msg"></p></div>
-  </aside>
-</main>
-<section class="band" style="padding-top:0">
-  <div class="charts">
-    <div><h3 id="c1t">Value against the answer</h3><div class="chart"><svg id="c1"></svg></div></div>
-    <div class="adv"><h3>Value against the weight ω, for this answer</h3><div class="chart"><svg id="c2"></svg></div></div>
-  </div>
-  <div class="read">
-    <p class="note adv">How to read it. The picture is the plane through 0, μ and the direction of the design; the other <span class="eq"><i>d</i>−2</span> directions are not drawn. When the design is aligned with μ (or isotropic) and the alternatives are symmetric about the axis of μ (the norm, or the answer <span class="eq">a = μ/‖μ‖</span>), the problem is invariant under the rotations about that axis: a tilted closest alternative is one of a whole sphere of them about the axis, and this plane cuts that sphere in the two dots drawn. For the norm the closest alternatives always meet this plane, whatever the tilt; for the ε-best action with a tilted design and <span class="eq"><i>d</i> ≥ 3</span> they can leave it, and a hollow dot shows their projection. The dotted circle is the isotropic design at the level of the chosen design: where it enters the alternatives, the isotropic design cannot certify the answer at that level. A design <i>V</i> certifies the answer at the rate <span class="eq"><i>D<sub>V</sub></i> = ½ dist<sub>V</sub>(μ, alternatives)²</span>, the squared size of the largest ellipse <span class="eq">{‖λ−μ‖<sub>V</sub> ≤ r}</span> that avoids the alternatives; <i>D</i>(μ) maximises it over the designs and the correct answers, and <span class="eq"><i>T</i>*(μ) = 1/<i>D</i>(μ)</span>. For the norm, the optimal design is aligned with μ and the best answer is unique; for the ε-best action the best answer is the direction of μ. For another answer on the sphere, the optimal design is found numerically among the designs that are invariant under the rotations fixing the plane of μ and the answer, which loses nothing because the value is concave in the design; for <span class="eq"><i>d</i> ≥ 3</span> it can need a third weight, on the direction of the plane orthogonal to <i>v</i>, and the message under the table gives its three weights.</p>
-  </div>
-</section>
+@media(max-width:480px){.seg.prob{flex-wrap:wrap}}
+</style></head><body class="simple">
+<header class="band"><div class="top"><h1>Optimal design explorer</h1>
+<div class="row"><div class="seg" role="group" aria-label="Level of detail"><button data-m="simple">Simple</button><button data-m="adv">Advanced</button></div><button class="btn" id="theme">Light</button></div></div>
+<div class="row" style="margin-top:14px">
+<div class="seg prob" role="group" aria-label="Problem"><button data-p="mult">Norm, relative error</button><button data-p="add">Norm, absolute error</button><button data-p="cap">ε-best action</button></div>
+<select id="inst" aria-label="Preset"></select><button class="btn" id="def">Default setup</button></div>
+<p class="note" id="desc"></p></header>
+<main class="band grid"><section>
+<div class="plate"><canvas id="cv" role="img" aria-label="Plane with the parameter, the answer, the alternatives of the answer and the ellipse of the design"></canvas></div>
+<div class="strip" id="strip"><svg id="sv" role="img" aria-label="Axis of the norms: correct answers, chosen answer and norms of the alternatives"></svg></div>
+<div id="msg"></div>
+<div class="panel"><h2>Shown in the picture</h2><div class="leg" id="leg"></div></div>
+</section><aside>
+<div class="panel"><h2>Parameter μ</h2><p class="note" style="margin:0 0 4px">Drag the ring in the picture, or use the sliders. The answer can be dragged too.</p>
+<div class="ctl"><label for="m1">μ₁</label><input id="m1" type="range" min="-2.2" max="2.2" step="0.01"><output id="m1o"></output></div>
+<div class="ctl"><label for="m2">μ₂</label><input id="m2" type="range" min="-2.2" max="2.2" step="0.01"><output id="m2o"></output></div>
+<button class="btn" id="rinst" hidden>Reset this preset</button></div>
+<div class="panel"><h2>Question and answer</h2>
+<div class="ctl"><label for="eps">tolerance ε</label><input id="eps" type="range" min="0.02" max="0.6" step="0.01"><output id="epso"></output></div>
+<div class="ctl adv"><label for="dim">dimension d</label><input id="dim" type="range" min="2" max="50" step="1"><output id="dimo"></output></div>
+<div class="ctl"><label for="ans" id="ansl"></label><input id="ans" type="range"><output id="anso"></output></div>
+<label class="chk"><input id="optA" type="checkbox">always the best answer</label></div>
+<div class="panel adv"><h2>Design</h2>
+<div class="ctl"><label for="om">weight ω on v</label><input id="om" type="range" min="0.001" max="0.999" step="0.001"><output id="omo"></output></div>
+<div class="ctl"><label for="tilt">angle of v to μ</label><input id="tilt" type="range" min="-90" max="90" step="1"><output id="tilto"></output></div>
+<label class="chk"><input id="optD" type="checkbox">always the optimal design</label>
+<p class="note">The design plays the unit vector v with probability ω, and each of the <span class="eq">d − 1</span> orthogonal directions with probability <span class="eq">(1 − ω)/(d − 1)</span>.</p></div>
+<div class="panel"><h2>What the theory predicts</h2><div class="pred" id="pred"></div><table><tbody id="tb"></tbody></table></div>
+<div class="panel chart"><h2 id="c1t"></h2><canvas id="c1" role="img" aria-label="Value against the answer"></canvas></div>
+<div class="panel chart adv"><h2><span class="eq">D<sub>V</sub>(μ, ¬answer)</span> against the weight ω</h2><canvas id="c2" role="img" aria-label="Value against the weight of the design"></canvas></div>
+<details class="panel adv"><summary>How to read it</summary>
+<p class="note">The picture is the plane through 0, μ and the direction v; the other <span class="eq">d − 2</span> directions are not drawn. A design V certifies the answer at the rate <span class="eq">D<sub>V</sub> = ½ dist<sub>V</sub>(μ, alternatives)²</span>: half the squared size of the largest ellipse <span class="eq">{‖λ − μ‖<sub>V</sub> ≤ r}</span> that avoids the alternatives. An algorithm that is wrong with probability at most δ needs about <span class="eq">T*(μ) log(1/δ)</span> samples.</p>
+<p class="note">When the design is aligned with μ, or isotropic, and the alternatives are symmetric about the axis of μ, a tilted closest alternative is one of a whole sphere of them, which this plane cuts in two points. For the ε-best action with a tilted design and <span class="eq">d ≥ 3</span>, a closest alternative can leave the plane: it is drawn hollow, at its projection.</p></details>
+</aside></main>
 <script>
-// Maths of the interactive explorer (Gaussian linear bandit on the unit ball, sigma = 1, factor-free squared distances: D = value / 2).
+/*CORE-BEGIN*/
+// No DOM, no drawing here: the check script runs this block in Node. (Gaussian linear bandit on the unit ball, sigma = 1, factor-free squared distances: D = value / 2).
 // Plane through mu: coordinates (x, y); the d - 2 directions orthogonal to the plane are summarised by z >= 0, all of weight c.
 // A design V_omega(v), v = (cos phi, sin phi) in the plane: weight omega on v, c = (1 - omega)/(d - 1) on every orthogonal direction.
-(function (root) {
-  "use strict";
+const EM = (() => {
   const sq = (x) => x * x;
 
   // quadratic form of V_omega(v) on (x, y, z)
@@ -173,9 +127,9 @@ svg text{font:13px Literata,Georgia,serif;fill:var(--mute);paint-order:stroke;st
     const x = (lo + hi) / 2;
     return [x, f(x)];
   }
-  // best weight for an answer (Lemma symmetry: the optimal design is aligned with mu)
+  // best weight for an answer (the optimal design is aligned with mu)
   function bestOmegaRing(m, s1, s2, d) { return ternary((w) => ringAligned(w, m, s1, s2, d), 0, 1); }
-  // best answer (Prop. concavity: sqrt of the value is concave in the answer)
+  // best answer (sqrt of the value is concave in the answer)
   function bestAnswerRing(kind, m, eps, d) {
     const [lo, hi] = correctSet(kind, m, eps);
     const [i] = ternary((i) => { const [s1, s2] = radii(kind, i, eps); return Math.sqrt(bestOmegaRing(m, s1, s2, d)[1]); }, Math.max(lo, 1e-9), hi, 80);
@@ -294,54 +248,6 @@ svg text{font:13px Literata,Georgia,serif;fill:var(--mute);paint-order:stroke;st
     return nearMinima(parabolaMinima(F, mx, my, alpha, eps));
   }
 
-  // ---- brute-force minimum over a boundary, in the coordinates (x, y, z) (kept for the checks of test_math.js) ----
-  // returns {val, x, y, z}: squared distance and a minimiser
-  function sphereMin(F, mx, my, s, d, res = 1) {
-    let best = { val: Infinity };
-    const nz = d > 2 ? Math.max(6, Math.round(24 * res)) : 1, nth = Math.max(90, Math.round(360 * res));
-    const evalAt = (th, ps) => {
-      const r = s * Math.cos(ps), x = r * Math.cos(th), y = r * Math.sin(th), z = s * Math.sin(ps);
-      const v = q(F, x - mx, y - my, z);
-      if (v < best.val) best = { val: v, x, y, z, th, ps };
-    };
-    for (let k = 0; k < nth; k++) for (let j = 0; j < nz; j++) evalAt((2 * Math.PI * k) / nth, (Math.PI / 2) * (j / Math.max(nz - 1, 1)));
-    let h1 = (2 * Math.PI) / nth, h2 = d > 2 ? Math.PI / 2 / (nz - 1) : 0;
-    for (let r = 0; r < 40; r++) {
-      const { th, ps } = best;
-      for (const [u, v] of [[h1, 0], [-h1, 0], [0, h2], [0, -h2]]) evalAt(th + u, Math.min(Math.PI / 2, Math.max(0, ps + v)));
-      h1 *= 0.7; h2 *= 0.7;
-    }
-    return best;
-  }
-  function ringMin(F, mx, my, s1, s2, d, res = 1) {
-    const m = Math.hypot(mx, my);
-    if (m < s1 || m > s2) return { val: 0, x: mx, y: my, z: 0 };
-    const out = sphereMin(F, mx, my, s2, d, res);
-    if (s1 > 0) { const inn = sphereMin(F, mx, my, s1, d, res); if (inn.val < out.val) return inn; }
-    return out;
-  }
-  function paraMin(F, mx, my, alpha, eps, d, res = 1) {
-    const ax = Math.cos(alpha), ay = Math.sin(alpha), px = -ay, py = ax;
-    if (Math.hypot(mx, my) - (ax * mx + ay * my) > eps) return { val: 0, x: mx, y: my, z: 0 };
-    let best = { val: Infinity };
-    const m = Math.hypot(mx, my), T = m + 3;
-    const evalAt = (t, ps) => {
-      t = Math.max(t, -eps / 2);
-      const rho = Math.sqrt(Math.max(0, 2 * eps * t + eps * eps));
-      const x = t * ax + rho * Math.cos(ps) * px, y = t * ay + rho * Math.cos(ps) * py, z = rho * Math.sin(ps);
-      const v = q(F, x - mx, y - my, z);
-      if (v < best.val) best = { val: v, x, y, z, t, ps };
-    };
-    const nt = Math.max(60, Math.round(240 * res)), nps = d > 2 ? Math.max(12, Math.round(72 * res)) : 2;
-    for (let k = 0; k <= nt; k++) { const t = -eps / 2 + (T + eps / 2) * sq(k / nt); for (let j = 0; j < nps; j++) evalAt(t, d > 2 ? (Math.PI * j) / (nps - 1) : j * Math.PI); }
-    let h1 = (T + eps) / nt, h2 = d > 2 ? Math.PI / (nps - 1) : 0;
-    for (let r = 0; r < 50; r++) {
-      const { t, ps } = best;
-      for (const [u, v] of [[h1, 0], [-h1, 0], [0, h2], [0, -h2]]) evalAt(t + u, d > 2 ? Math.min(Math.PI, Math.max(0, ps + v)) : ps);
-      h1 *= 0.7; h2 *= 0.7;
-    }
-    return best;
-  }
   // ---- best design for a fixed answer of the eps-best action, over ALL designs ----
   // The answer a and mu span the plane; the alternatives and mu are invariant under the orthogonal maps that fix the plane pointwise,
   // and the value is concave in V (an infimum of linear functions of V). Averaging over that group, an optimal design can be taken
@@ -396,274 +302,158 @@ svg text{font:13px Literata,Georgia,serif;fill:var(--mute);paint-order:stroke;st
     const F = toF(best.x), tr = (F.a + F.e) / 2, df = Math.hypot((F.a - F.e) / 2, F.b), ang = 0.5 * Math.atan2(2 * F.b, F.a - F.e);
     return { val: best.v, F, axes: [{ w: tr + df, phi: ang }, { w: Math.max(tr - df, 0), phi: ang + Math.PI / 2 }], c: F.c };
   }
-  const api = { form, form3, q, radii, correctSet, ringAligned, bestOmegaRing, bestAnswerRing, capHalfAngle, capAligned, bestCentral, CONTACT_RTOL, nearMinima, circleMinima, ringContacts, parabolaMinima, paraContacts, sphereMin, ringMin, paraMin, bestDesignAll, ternary };
-  if (typeof module !== "undefined") module.exports = api; else root.EM = api;
-})(this);
-
-</script>
-<script>
-{
-const $ = (id) => document.getElementById(id);
-const S = { mode: "simple", p: "mult", eps: 0.2, d: 5, mx: 1.1, my: 0.55, ans: null, alpha: null, om: 0.7, tilt: 0, optA: true, optD: true, iso: true };
-try { Object.assign(S, JSON.parse(localStorage.getItem("ode-state") || "{}")); } catch (e) {}
-const R = 2.4, cv = $("cv"), ctx = cv.getContext("2d"), plate = $("plate");
-let W = 0, H = 0, dpr = 1, last = null, chartTimer = 0;
-const col = {};
-function colours() { const cs = getComputedStyle(document.documentElement); for (const k of ["ink", "mute", "rule", "car", "carT", "pru", "pruT", "bg"]) col[k] = cs.getPropertyValue("--" + k).trim(); const probe = document.body; for (const k in col) { probe.style.color = col[k]; col[k] = getComputedStyle(probe).color; } probe.style.color = ""; }
-const scl = () => Math.min(W, H) / (2 * R); // pixels per unit, the same on both axes
-const toPx = (x, y) => [W / 2 + x * scl(), H / 2 - y * scl()];
-const toW = (px, py) => [(px - W / 2) / scl(), -(py - H / 2) / scl()];
-const fmt = (x, k = 3) => (Number.isFinite(x) ? (Math.abs(x) >= 1000 ? x.toFixed(0) : x.toPrecision(k)) : "∞");
-
-// the Simple version: d = 2, always the optimal design, no isotropic design (the Advanced settings are kept for the way back)
-const simple = () => S.mode === "simple", dimE = () => (simple() ? 2 : S.d), optDE = () => simple() || S.optD, isoE = () => !simple() && S.iso;
-function compute() {
-  const m = Math.hypot(S.mx, S.my), th = Math.atan2(S.my, S.mx), d = dimE(), eps = S.eps, r = {};
-  r.m = m; r.th = th;
-  if (S.p !== "cap") {
-    const best = EM.bestAnswerRing(S.p, m, eps, d);
-    r.best = best;
-    if (S.optA || S.ans == null) S.ans = best.i;
-    const [s1, s2] = EM.radii(S.p, S.ans, eps); r.s1 = s1; r.s2 = s2;
-    const bo = EM.bestOmegaRing(m, s1, s2, d); r.bestOmAns = bo;
-    if (optDE()) { S.om = bo[0]; S.tilt = 0; }
-    const phi = th + (S.tilt * Math.PI) / 180, F = EM.form(S.om, phi, d);
-    r.F = F; r.phi = phi;
-    r.cur = EM.ringContacts(F, S.mx, S.my, s1, s2);
-    r.isoF = EM.form(1 / d, 0, d); r.iso = EM.ringContacts(r.isoF, S.mx, S.my, s1, s2);
-    r.sym = S.tilt === 0 || Math.abs(S.om - 1 / d) < 1e-12; // invariant under the rotations about the axis of mu
-    r.Dans = bo[1]; r.Dmu = best.val; r.Diso = (S.p === "mult" ? (eps * m) ** 2 : eps * eps) / d;
-  } else {
-    const bc = EM.bestCentral(m, eps, d); r.best = { alpha: th, om: bc.om, val: bc.val };
-    if (S.optA || S.alpha == null) S.alpha = th;
-    const central = Math.abs(Math.atan2(Math.sin(S.alpha - th), Math.cos(S.alpha - th))) < 1e-9;
-    let bd;
-    if (central) bd = { om: bc.om, phi: th, val: bc.val };
-    else { // optimal design over all designs (math.js, bestDesignAll); v = its in-plane axis closest to mu
-      const b = EM.bestDesignAll((G) => EM.paraContacts(G, S.mx, S.my, S.alpha, eps, d).val, d);
-      const k = Math.abs(Math.cos(b.axes[0].phi - th)) >= Math.abs(Math.cos(b.axes[1].phi - th)) ? 0 : 1;
-      bd = { om: b.axes[k].w, phi: b.axes[k].phi, wp: b.axes[1 - k].w, cp: b.c, val: b.val, F: b.F };
-    }
-    r.bestD = bd; r.central = central;
-    if (optDE()) { S.om = bd.om; S.tilt = (Math.atan2(Math.sin(bd.phi - th), Math.cos(bd.phi - th)) * 180) / Math.PI; if (Math.abs(S.tilt) > 90) S.tilt -= Math.sign(S.tilt) * 180; }
-    // the optimal design of an answer other than the direction of mu may need a third weight (d > 2): it is then not a V_omega(v)
-    r.general = optDE() && !central && d > 2 && Math.abs(bd.wp - (1 - bd.om) / (d - 1)) > 1e-4;
-    const phi = th + (S.tilt * Math.PI) / 180, F = optDE() && !central ? bd.F : EM.form(S.om, phi, d);
-    r.F = F; r.phi = phi;
-    r.cur = EM.paraContacts(F, S.mx, S.my, S.alpha, eps, d);
-    r.isoF = EM.form(1 / d, 0, d); r.iso = EM.paraContacts(r.isoF, S.mx, S.my, S.alpha, eps, d);
-    r.sym = Math.abs(Math.sin(S.alpha - th)) < 1e-9 && (S.tilt === 0 || Math.abs(S.om - 1 / d) < 1e-12);
-    r.Dans = bd.val; r.Dmu = bc.val; r.half = EM.capHalfAngle(m, eps);
-    r.Diso = EM.paraContacts(r.isoF, m, 0, 0, eps, d).val;
-  }
-  return r;
-}
-function isAlt(x, y) {
-  const n = Math.hypot(x, y);
-  if (S.p === "cap") return n - (Math.cos(S.alpha) * x + Math.sin(S.alpha) * y) > S.eps;
-  const [s1, s2] = EM.radii(S.p, S.ans, S.eps);
-  return n < s1 || n > s2;
-}
-function drawPlate(r) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  const img = ctx.createImageData(cv.width, cv.height), step = 2;
-  const [cr, cg, cb] = col.carT.match(/\d+/g).map(Number), [br, bgc, bb] = col.bg.match(/\d+/g).map(Number);
-  for (let py = 0; py < cv.height; py += step) for (let px = 0; px < cv.width; px += step) {
-    const [x, y] = toW(px / dpr, py / dpr), a = isAlt(x, y);
-    for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) { const o = 4 * ((py + dy) * cv.width + px + dx); img.data[o] = a ? cr : br; img.data[o + 1] = a ? cg : bgc; img.data[o + 2] = a ? cb : bb; img.data[o + 3] = 255; }
-  }
-  ctx.putImageData(img, 0, 0);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const line = (pts, c, w, dash, cap) => { ctx.beginPath(); pts.forEach(([x, y], k) => { const [a, b] = toPx(x, y); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = cap || "butt"; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt"; };
-  const circle = (rad) => Array.from({ length: 241 }, (_, k) => [rad * Math.cos((k * Math.PI) / 120), rad * Math.sin((k * Math.PI) / 120)]);
-  line([[-R, 0], [R, 0]], col.rule, 1); line([[0, -R], [0, R]], col.rule, 1);
-  line(circle(1), col.mute, 1.2, [5, 5]);
-  if (S.p !== "cap") { if (r.s1 > 0) line(circle(r.s1), col.car, 1.4); line(circle(r.s2), col.car, 1.4); }
-  else {
-    const a0 = r.th - r.half, n = 120, arc = Array.from({ length: n + 1 }, (_, k) => [Math.cos(a0 + (2 * r.half * k) / n), Math.sin(a0 + (2 * r.half * k) / n)]);
-    line(arc, col.pru, 5);
-    const [ax, ay] = toPx(Math.cos(S.alpha), Math.sin(S.alpha));
-    ctx.fillStyle = col.bg; ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ax, ay, 8, 0, 7); ctx.fill(); ctx.stroke();
-    const ra = r.m > 1 ? 1 - Math.max(0.15, 20 / scl()) : 1 + Math.max(0.15, 20 / scl()); // away from mu
-    label("a", Math.cos(S.alpha) * ra, Math.sin(S.alpha) * ra, col.ink, true);
-  }
-  const ell = (F, val, c, w, dash, cap) => {
-    if (!(val > 0)) return;
-    const a = F.a, b = F.b, e = F.e, tr = (a + e) / 2, df = Math.sqrt(((a - e) / 2) ** 2 + b * b), l1 = tr + df, l2 = Math.max(tr - df, 1e-9), ang = 0.5 * Math.atan2(2 * b, a - e);
-    const r1 = Math.min(Math.sqrt(val / l1), 60), r2 = Math.min(Math.sqrt(val / l2), 60);
-    line(Array.from({ length: 241 }, (_, k) => { const t = (k * Math.PI) / 120, u = r1 * Math.cos(t), v = r2 * Math.sin(t); return [S.mx + u * Math.cos(ang) - v * Math.sin(ang), S.my + u * Math.sin(ang) + v * Math.cos(ang)]; }), c, w, dash, cap);
-  };
-  if (isoE()) { ell(r.isoF, r.iso.val, col.mute, 1.5); ell(r.isoF, r.cur.val, col.mute, 2.6, [0.1, 6], "round"); }
-  ell(r.F, r.cur.val, col.pru, 2.6);
-  const len = 0.45, [vx, vy] = [Math.cos(r.phi), Math.sin(r.phi)];
-  line([[S.mx - len * vx, S.my - len * vy], [S.mx + len * vx, S.my + len * vy]], col.pru, 1.2, [2, 3]);
-  label("v", S.mx + (len + 0.09) * vx, S.my + (len + 0.09) * vy, col.pru, true);
-  const dot = (p, c, hollow) => { if (!p || !Number.isFinite(p.x)) return; const [a, b] = toPx(p.x, p.y); ctx.beginPath(); ctx.arc(a, b, 5.5, 0, 7); if (hollow) { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.fillStyle = c; ctx.fill(); } };
-  if (isoE()) for (const p of r.iso.pts) dot(p, col.mute, p.z > 0);
-  for (const p of r.cur.pts) dot(p, col.car, p.z > 0);
-  const [mx, my] = toPx(S.mx, S.my);
-  ctx.beginPath(); ctx.arc(mx, my, 9, 0, 7); ctx.fillStyle = col.pru; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col.bg; ctx.stroke();
-  label("μ", S.mx + 0.1, S.my + 0.12, col.pru);
-  if (S.p !== "cap") { // the answer i, as the point of norm i on the ray of mu (a ring, drawn over mu: i is often close to |mu|)
-    const k = S.ans / r.m, [ax, ay] = toPx(k * S.mx, k * S.my), sc = scl();
-    ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.lineWidth = 1.8; ctx.strokeStyle = col.ink; ctx.stroke();
-    const off = Math.max(0.19, 22 / sc);
-    label("i", k * S.mx + off * Math.sin(r.th), k * S.my - off * Math.cos(r.th), col.ink, true);
-  }
-  label("0", 0.06, -0.14, col.mute);
-}
-function label(t, x, y, c, centre) { const [a, b] = toPx(x, y); ctx.font = "italic 17px Literata, Georgia, serif"; ctx.textAlign = centre ? "center" : "start"; ctx.textBaseline = centre ? "middle" : "alphabetic"; ctx.lineWidth = 4; ctx.strokeStyle = col.bg; ctx.strokeText(t, a, b); ctx.fillStyle = c; ctx.fillText(t, a, b); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic"; }
-
-function drawStrip(r) {
-  const sv = $("sv"), w = sv.clientWidth, h = sv.clientHeight, x0 = 14, x1 = w - 14, X = (v) => x0 + ((x1 - x0) * v) / R;
-  if (S.p === "cap") { $("strip").style.display = "none"; return; }
-  $("strip").style.display = "";
-  const [lo, hi] = EM.correctSet(S.p, r.m, S.eps), ticks = [0, 0.5, 1, 1.5, 2];
-  sv.innerHTML = `<rect x="${X(Math.max(r.s1, 0))}" y="10" width="${Math.max(0, X(Math.min(r.s2, R)) - X(Math.max(r.s1, 0)))}" height="14" fill="var(--panel)" stroke="var(--car)"/>
-  <rect x="0" y="10" width="${X(Math.max(r.s1, 0))}" height="14" fill="var(--carT)"/><rect x="${X(Math.min(r.s2, R))}" y="10" width="${Math.max(0, w - X(Math.min(r.s2, R)))}" height="14" fill="var(--carT)"/>
-  <text x="${x0}" y="8" dy="-1" style="font-size:12px">norms of the alternatives (red) for the answer i</text>
-  <line x1="${X(lo)}" x2="${X(hi)}" y1="42" y2="42" stroke="var(--pru)" stroke-width="6"/>
-  <line x1="${X(r.m)}" x2="${X(r.m)}" y1="6" y2="50" stroke="var(--pru)" stroke-width="1.5"/>
-  ${ticks.map((t) => `<text x="${X(t)}" y="68" text-anchor="middle">${t}</text>`).join("")}
-  <text x="${X(r.m) + 4}" y="58">‖μ‖</text>
-  <circle cx="${X(S.ans)}" cy="42" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text x="${X(S.ans)}" y="46" text-anchor="middle" style="font-size:11px;stroke-width:0;fill:var(--ink)">i</text>
-  <circle cx="${X(r.best.i)}" cy="42" r="3" fill="var(--ink)"/>`;
-}
-const eq = (s) => `<span class="eq">${s}</span>`;
-function row(k, v, cls) { return `<tr${cls ? ` class="${cls}"` : ""}><td>${k}</td><td>${v}</td></tr>`; }
-function table(r) {
-  const D = (v) => v / 2, m = r.m, eps = S.eps, d = dimE();
-  let h = "";
-  if (S.p === "cap") {
-    h += row("correct answers", `cap of half-angle ${fmt((r.half * 180) / Math.PI)}°`);
-    h += row("answer a, angle to μ", `${fmt(((Math.atan2(Math.sin(S.alpha - r.th), Math.cos(S.alpha - r.th))) * 180) / Math.PI, 3)}°`);
-  } else {
-    const [lo, hi] = EM.correctSet(S.p, m, eps);
-    h += row("correct answers", `[${fmt(lo)}, ${fmt(hi)}]`);
-    h += row("answer i (best i<sub>F</sub>)", `${fmt(S.ans, 4)} (${fmt(r.best.i, 4)})`);
-  }
-  const off = r.cur.pts.filter((p) => p.z > 0).length, inPl = r.cur.pts.length - off;
-  h += row(simple() ? "closest alternatives" : "closest alternatives, this design", r.cur.pts.length ? [inPl ? `${inPl} in this plane` : "", off ? `${off} off it` : ""].filter(Boolean).join(", ") : "μ is an alternative");
-  if (!simple()) h += row(`${eq("D<sub>V</sub>(μ, ¬answer)")}, this design`, fmt(D(r.cur.val)));
-  h += row(`${eq("D(μ, ¬answer)")}, best design`, fmt(D(r.Dans)));
-  h += row(`${eq("D(μ)")}, best answer and design`, fmt(D(r.Dmu)), "big");
-  h += row(eq("T*(μ) = 1/D(μ)"), fmt(2 / r.Dmu), "big");
-  const tiso = 2 / r.Diso;
-  if (!simple()) h += row(`isotropic: ${eq("T<sub>iso</sub> / T*")}`, fmt(tiso / (2 / r.Dmu)));
-  if (S.p !== "cap" && !simple()) {
-    const hh = S.p === "mult" ? eps : eps / m, sc = S.p === "mult" ? (eps * m) ** 2 : eps * eps;
-    h += row(`${eq("2D(μ)/scale")} vs bounds`, `${fmt((1 + hh) / (1 + d * hh))} ≤ ${fmt(r.Dmu / sc)} ≤ 1`);
-  }
-  $("tbl").innerHTML = h;
-  let msg = "";
-  if (S.p === "add" && m <= 2 * eps) msg = "‖μ‖ ≤ 2ε: some answers have no inner alternatives; uniqueness of the best answer is proved for ‖μ‖ > 2ε only.";
-  if (S.p === "cap" && m <= eps / 2) msg = "‖μ‖ ≤ ε/2: the central answer is a best answer only for ‖μ‖ > ε/2.";
-  if (S.p === "cap" && !r.central && optDE()) {
-    const b = r.bestD;
-    msg = r.general
-      ? `For this answer the optimal design is not of the form V_ω(v): it gives ω = ${fmt(b.om)} to v, ${fmt(b.wp)} to the direction of this plane orthogonal to v, and ${fmt(b.cp)} to ${d === 3 ? "the third direction" : `each of the ${d - 2} other directions`} (found numerically; the value is concave in the design, so the maximum is global).`
-      : "For an answer other than the direction of μ, the optimal design is found numerically (the value is concave in the design, so the maximum is global).";
-  }
-  if (S.tilt !== 0 && !optDE() && S.p !== "cap") msg = (msg ? msg + " " : "") + "A tilted design is never optimal for the norm: the closest alternatives move.";
-  const tiltedPts = r.cur.pts.filter((p) => p.z === 0 && Math.abs(p.y * Math.cos(r.th) - p.x * Math.sin(r.th)) > 1e-6).length;
-  if (r.sym && d > 2 && tiltedPts) msg = (msg ? msg + " " : "") + `The design is ${S.tilt === 0 ? "aligned with μ" : "isotropic"}, so the problem is invariant under the rotations about the axis of μ: each tilted closest alternative is one of a sphere of them about that axis, which this plane cuts in the two dots drawn.`;
-  if (off) msg = (msg ? msg + " " : "") + "Hollow dot: the closest alternative is off this plane (it uses the d − 2 directions that are not drawn); the dot is its projection on the plane.";
-  $("msg").textContent = msg;
-}
-function chart(svg, xs, ys, xm, xlab, mark) {
-  const w = svg.clientWidth, h = svg.clientHeight, l = 8, rgt = 8, t = 10, b = 26;
-  const finite = ys.filter(Number.isFinite), ymax = Math.max(...finite, 1e-12);
-  const X = (x) => l + ((w - l - rgt) * (x - xs[0])) / (xs[xs.length - 1] - xs[0] || 1), Y = (y) => h - b - ((h - t - b) * y) / ymax;
-  const path = xs.map((x, k) => `${k ? "L" : "M"}${X(x).toFixed(1)},${Y(Math.max(ys[k], 0)).toFixed(1)}`).join("");
-  const im = ys.indexOf(Math.max(...finite));
-  svg.innerHTML = `<line x1="${l}" x2="${w - rgt}" y1="${h - b}" y2="${h - b}" stroke="var(--rule)"/>
-  <path d="${path}" fill="none" stroke="var(--pru)" stroke-width="2.2"/>
-  <circle cx="${X(xs[im])}" cy="${Y(ys[im])}" r="4" fill="var(--pru)"/>
-  ${mark != null ? `<line x1="${X(mark)}" x2="${X(mark)}" y1="${t}" y2="${h - b}" stroke="var(--car)" stroke-dasharray="3 3"/>` : ""}
-  <text x="${l}" y="${h - 8}">${xm[0]}</text><text x="${w - rgt}" y="${h - 8}" text-anchor="end">${xm[1]}</text><text x="${w / 2}" y="${h - 8}" text-anchor="middle">${xlab}</text>`;
-}
-function charts(r) {
-  const d = dimE(), eps = S.eps, m = r.m;
-  if (S.p !== "cap") {
-    const [lo, hi] = EM.correctSet(S.p, m, eps), xs = Array.from({ length: 81 }, (_, k) => lo + ((hi - lo) * k) / 80);
-    const ys = xs.map((i) => { const [s1, s2] = EM.radii(S.p, i, eps); return Math.sqrt(Math.max(EM.bestOmegaRing(m, s1, s2, d)[1], 0)); });
-    $("c1t").innerHTML = `${eq("√D(μ, ¬i)")} against the answer i (concave)`;
-    chart($("c1"), xs, ys, [fmt(lo), fmt(hi)], "answer i", S.ans);
-    const ws = Array.from({ length: 81 }, (_, k) => 0.005 + (0.99 * k) / 80);
-    if (!simple()) chart($("c2"), ws, ws.map((w) => (S.tilt === 0 ? EM.ringAligned(w, m, r.s1, r.s2, d) : EM.ringContacts(EM.form(w, r.phi, d), S.mx, S.my, r.s1, r.s2).val) / 2), ["0", "1"], "ω", S.om);
-  } else {
-    const xs = Array.from({ length: 25 }, (_, k) => -r.half + (2 * r.half * k) / 24);
-    const ys = xs.map((a) => Math.sqrt(Math.max(EM.bestDesignAll((G) => EM.paraContacts(G, m, 0, a, eps, d).val, d, true).val, 0)));
-    $("c1t").innerHTML = `${eq("√D(μ, ¬a)")} against the angle of a to μ`;
-    chart($("c1"), xs.map((a) => (a * 180) / Math.PI), ys, [`${fmt((-r.half * 180) / Math.PI, 2)}°`, `${fmt((r.half * 180) / Math.PI, 2)}°`], "angle of the answer", (Math.atan2(Math.sin(S.alpha - r.th), Math.cos(S.alpha - r.th)) * 180) / Math.PI);
-    const ws = Array.from({ length: 61 }, (_, k) => 0.005 + (0.99 * k) / 60);
-    const b = r.bestD, Fw = (w) => (r.general ? EM.form3(w, ((1 - w) * b.wp) / (1 - b.om), r.phi, ((1 - w) * b.cp) / (1 - b.om)) : EM.form(w, r.phi, d)); // general design: the rest keeps its split
-    if (!simple()) chart($("c2"), ws, ws.map((w) => (r.central && S.tilt === 0 ? EM.capAligned(w, m, eps, d) : EM.paraContacts(Fw(w), S.mx, S.my, S.alpha, eps, d).val) / 2), ["0", "1"], "ω", S.om);
-  }
-}
-function syncControls() {
-  for (const p of ["mult", "add", "cap"]) $("tab-" + p).setAttribute("aria-pressed", String(S.p === p));
-  document.body.classList.toggle("simple", simple());
-  $("mode-simple").setAttribute("aria-pressed", String(simple())); $("mode-adv").setAttribute("aria-pressed", String(!simple()));
-  $("eps").value = S.eps; $("eps-o").value = S.eps.toFixed(2);
-  $("dim").value = S.d; $("dim-o").value = S.d;
-  $("optA").checked = S.optA; $("optD").checked = S.optD; $("iso").checked = S.iso;
-  for (const el of document.querySelectorAll(".iso-l")) el.style.display = isoE() ? "" : "none";
-  $("om").value = S.om; $("om-o").value = S.om.toFixed(3); $("om").disabled = S.optD;
-  $("tilt").value = S.tilt; $("tilt-o").value = Math.round(S.tilt) + "°"; $("tilt").disabled = S.optD;
-  const a = $("ans");
-  if (S.p === "cap") { $("ans-l").textContent = "answer angle"; a.min = -180; a.max = 180; a.step = 0.5; a.value = (S.alpha * 180) / Math.PI; $("ans-o").value = Math.round((S.alpha * 180) / Math.PI) + "°"; }
-  else { $("ans-l").textContent = "answer i"; a.min = 0.01; a.max = R; a.step = 0.001; a.value = S.ans; $("ans-o").value = S.ans.toFixed(3); }
-  a.disabled = S.optA;
-}
-function update(full) {
-  last = compute();
-  syncControls(); drawPlate(last); drawStrip(last); table(last);
-  clearTimeout(chartTimer); chartTimer = setTimeout(() => charts(last), full ? 0 : 120);
-  try { localStorage.setItem("ode-state", JSON.stringify(S)); } catch (e) {}
-}
-function resize() { dpr = window.devicePixelRatio || 1; W = plate.clientWidth || 480; H = plate.clientHeight || 480; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); colours(); update(true); }
-let drag = null;
-function pick(ev) { const b = cv.getBoundingClientRect(); return toW(ev.clientX - b.left, ev.clientY - b.top); }
-cv.addEventListener("pointerdown", (ev) => {
-  const [x, y] = pick(ev);
-  const m = Math.hypot(S.mx, S.my), k = S.p !== "cap" && S.ans != null ? S.ans / m : 0, dAns = Math.hypot(x - k * S.mx, y - k * S.my);
-  if (S.p === "cap" && Math.hypot(x - Math.cos(S.alpha), y - Math.sin(S.alpha)) < 0.15) { drag = "a"; S.optA = false; }
-  else if (S.p !== "cap" && dAns < 0.12 && dAns < Math.hypot(x - S.mx, y - S.my)) { drag = "i"; S.optA = false; }
-  else drag = "mu";
-  cv.setPointerCapture(ev.pointerId); move(ev);
-});
-function move(ev) {
-  if (!drag) return;
-  const [x, y] = pick(ev);
-  if (drag === "a") S.alpha = Math.atan2(y, x);
-  else if (drag === "i") S.ans = Math.min(R, Math.max(0.01, (x * S.mx + y * S.my) / Math.hypot(S.mx, S.my)));
-  else { const n = Math.hypot(x, y), k = n > R * 0.95 ? (R * 0.95) / n : 1; S.mx = x * k; S.my = y * k; if (Math.hypot(S.mx, S.my) < 0.05) { S.mx = 0.05; S.my = 0; } }
-  update();
-}
-cv.addEventListener("pointermove", move);
-cv.addEventListener("pointerup", () => { drag = null; update(true); });
-const strip = $("strip");
-strip.addEventListener("pointerdown", (ev) => { strip.setPointerCapture(ev.pointerId); S.optA = false; sMove(ev); strip.dragging = true; });
-function sMove(ev) { if (!strip.dragging && ev.type === "pointermove") return; const b = strip.getBoundingClientRect(), v = ((ev.clientX - b.left - 14) / (b.width - 28)) * R; S.ans = Math.min(R, Math.max(0.01, v)); update(); }
-strip.addEventListener("pointermove", sMove);
-strip.addEventListener("pointerup", () => { strip.dragging = false; update(true); });
-for (const m of ["simple", "adv"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; resize(); });
-for (const p of ["mult", "add", "cap"]) $("tab-" + p).addEventListener("click", () => { S.p = p; S.ans = null; S.alpha = null; S.optA = true; update(true); });
-$("eps").addEventListener("input", (e) => { S.eps = +e.target.value; update(); });
-$("dim").addEventListener("input", (e) => { S.d = +e.target.value; update(); });
-$("ans").addEventListener("input", (e) => { if (S.p === "cap") S.alpha = (+e.target.value * Math.PI) / 180; else S.ans = +e.target.value; update(); });
-$("om").addEventListener("input", (e) => { S.om = +e.target.value; update(); });
-$("tilt").addEventListener("input", (e) => { S.tilt = +e.target.value; update(); });
-$("optA").addEventListener("change", (e) => { S.optA = e.target.checked; update(true); });
-$("optD").addEventListener("change", (e) => { S.optD = e.target.checked; update(true); });
-$("iso").addEventListener("change", (e) => { S.iso = e.target.checked; update(true); });
-const ro = new ResizeObserver(resize); ro.observe(plate);
-resize();
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resize);
-new MutationObserver(resize).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-}
-</script>
-</body>
-</html>
+  return { form, form3, q, radii, correctSet, ringAligned, bestOmegaRing, bestAnswerRing, capHalfAngle, capAligned, bestCentral, ringContacts, paraContacts, bestDesignAll };
+})();
+// ---- presets (their sentences are tested by check_optimal_design_explorer.js). ans: answer / ||mu||; off: angle of the action to mu, in degrees; adv: Advanced only
+const INST={
+ mult:{
+  base:{n:'Reference setup',mu:[1.1,.55],eps:.2,d:'The best answer is a little below ‖μ‖. There, the ellipse touches three alternatives at once: one of smaller norm and two of larger norm.'},
+  small:{n:'Small tolerance',mu:[1.1,.55],eps:.05,d:'The ring of correct parameters is thin. The optimal design plays almost only the direction of μ, and the ellipse is long across it.'},
+  near:{n:'μ closer to 0',mu:[.44,.22],eps:.2,d:'With a relative error the problem is scale invariant: same design, same picture but smaller. The sample complexity grows like 1/‖μ‖².'},
+  naive:{n:'Answering ‖μ‖ itself',mu:[1.1,.55],eps:.2,ans:1,d:'The norm of μ is a correct answer but not the best one: it needs about 1.3 times as many samples as the best one.'},
+  high:{n:'Dimension 50',adv:1,mu:[1.1,.55],eps:.2,dim:50,d:'In high dimension the best answer is above ‖μ‖, and the isotropic design needs about ten times as many samples as the optimal one.'},
+  iso:{n:'Isotropic design in dimension 5',adv:1,mu:[1.1,.55],eps:.2,dim:5,om:.2,tilt:0,d:'Every direction is played equally, so the ellipse is a circle. It stops at a single alternative, and needs more than three times the optimal number of samples.'},
+  tilt:{n:'Tilted design',adv:1,mu:[1.1,.55],eps:.2,om:.87,tilt:30,d:'The design explores a direction 30° away from μ. The closest alternatives are no longer symmetric, and the value drops.'}},
+ add:{
+  base:{n:'Reference setup',mu:[1.1,.55],eps:.2,d:'The best answer is almost exactly ‖μ‖ here. The ellipse touches one alternative of smaller norm and two of larger norm.'},
+  large:{n:'A larger ‖μ‖',mu:[1.79,.89],eps:.2,d:'With an absolute error the sample complexity barely depends on ‖μ‖, unlike with a relative error.'},
+  near:{n:'μ close to 0',mu:[.27,.13],eps:.2,d:'‖μ‖ is below 2ε. Drag the answer below ε: it has no alternative of smaller norm any more, and the inner disc disappears.'},
+  high:{n:'Dimension 50',adv:1,mu:[1.1,.55],eps:.2,dim:50,d:'In high dimension the best answer moves above ‖μ‖, and the isotropic design needs about ten times as many samples as the optimal one.'}},
+ cap:{
+  base:{n:'Reference setup',mu:[1.1,.55],eps:.2,d:'The best action to certify is the direction of μ. The ellipse touches the alternatives at two symmetric points, and the optimal design plays mostly across μ.'},
+  small:{n:'Small tolerance',mu:[1.1,.55],eps:.05,d:'Fewer actions are ε-best, and the alternatives come close to μ on both sides. The optimal design plays even more across μ.'},
+  off:{n:'Another ε-best action',mu:[1.1,.55],eps:.2,off:20,d:'An action at 20° from μ is still ε-best, but certifying it needs about four times as many samples as the best one.'},
+  tiny:{n:'μ very close to 0',mu:[.07,.04],eps:.2,d:'‖μ‖ is below ε/2: every action is ε-best. The algorithm still has to certify one of them.'},
+  high:{n:'Dimension 10',adv:1,mu:[1.1,.55],eps:.2,dim:10,d:'The isotropic design is almost optimal in this problem, unlike for the norm.'},
+  third:{n:'Another action, in dimension 3',adv:1,mu:[1.1,.55],eps:.2,dim:3,off:20,d:'The optimal design needs a third weight, and the closest alternative leaves the plane of the picture (hollow dot).'}}};
+// state of a preset
+EM.preset=I=>{const m=Math.hypot(...I.mu);return{mx:I.mu[0],my:I.mu[1],eps:I.eps,d:I.dim||2,optA:I.ans===undefined&&I.off===undefined,ans:I.ans===undefined?null:I.ans*m,
+  al:I.off===undefined?null:Math.atan2(I.mu[1],I.mu[0])+I.off*Math.PI/180,optD:I.om===undefined,om:I.om===undefined?.5:I.om,tilt:I.tilt||0}};
+/*CORE-END*/
+const $=i=>document.getElementById(i),R=2.4,KEY='design-explorer-3';
+// layers: [key, legend text, 1 = Advanced only]
+const LAY=[['alt','alternatives: parameters for which the answer is wrong',0],['ell','design ellipse, up to the closest alternative',0],['dir','direction v of the design',0],['par','parameter μ',0],['ans','',0],['cor','correct answers',0],['con','closest alternatives',0],['sph','unit sphere (the actions)',0],
+ ['iso','isotropic design, up to its closest alternative',1],['isl','isotropic design, at the level of the design V',1],['axes','axes',1]];
+const DEF=()=>({mode:'simple',p:'mult',inst:'base',mod:false,mx:1.1,my:.55,eps:.2,d:2,ans:null,al:null,om:.5,tilt:0,optA:true,optD:true,show:Object.fromEntries(LAY.map(l=>[l[0],true]))});
+let S=DEF(),r,C={},view={sc:1,w:1,H:1},drag=null,hov=null,timer=0;
+const simple=()=>S.mode==='simple',list=()=>Object.entries(INST[S.p]).filter(([,v])=>!v.adv||!simple()),first=()=>list()[0][0];
+// Simple: always the plane and the optimal design. The Advanced settings are kept for the way back.
+const dim=()=>simple()?2:S.d,optD=()=>simple()||S.optD,shown=k=>S.show[k]&&!(simple()&&k!=='axes'&&LAY.find(l=>l[0]===k)[2]);
+const css=()=>{const p=document.createElement('i');document.body.append(p);for(const k of['bg','panel','ink','mute','rule','par','a0','a1','a2','a3','a4']){p.style.color='var(--'+k+')';C[k]=getComputedStyle(p).color}p.remove()};
+const al=(c,a)=>c.replace(/^rgba?\(([^)]+)\).*/,(_,v)=>'rgba('+v.split(',').slice(0,3).join(',')+','+a+')');
+const fmt=(x,k=3)=>!Number.isFinite(x)?'∞':(Math.abs(x)>=1000?x.toFixed(0):Math.abs(x)<1e-12?'0':x.toPrecision(k)).replace('-','−'),deg=a=>a*180/Math.PI,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),eq=s=>'<span class="eq">'+s+'</span>';
+function load(){Object.assign(S,{mod:false},EM.preset(INST[S.p][S.inst]));update()}
+const touch=()=>{S.mod=true;update()};
+// ---- everything the page shows, for the current state
+function compute(){const m=Math.hypot(S.mx,S.my),th=Math.atan2(S.my,S.mx),d=dim(),e=S.eps,o={m,th,d};let bd;
+  if(S.p!=='cap'){const b=EM.bestAnswerRing(S.p,m,e,d);if(S.optA||S.ans===null)S.ans=b.i;const[s1,s2]=EM.radii(S.p,S.ans,e),w=EM.bestOmegaRing(m,s1,s2,d);
+    Object.assign(o,{best:b,s1,s2,range:EM.correctSet(S.p,m,e),Dmu:b.val,ok:m>=s1&&m<=s2,central:true});o.Dans=o.ok?w[1]:0;bd={om:o.ok?w[0]:b.om,phi:th};
+    o.con=F=>EM.ringContacts(F,S.mx,S.my,s1,s2);o.Diso=(S.p==='mult'?(e*m)**2:e*e)/d}
+  else{const b=EM.bestCentral(m,e,d);if(S.optA||S.al===null)S.al=th;Object.assign(o,{best:b,Dmu:b.val,half:EM.capHalfAngle(m,e),off:wrap(S.al-th)});o.ok=m-m*Math.cos(o.off)<=e;o.central=Math.abs(o.off)<1e-9;
+    o.con=F=>EM.paraContacts(F,S.mx,S.my,S.al,e,d);
+    if(o.central||!o.ok){bd={om:b.om,phi:th};o.Dans=o.ok?b.val:0}
+    else{const B=EM.bestDesignAll(G=>o.con(G).val,d),k=Math.abs(Math.cos(B.axes[0].phi-th))>=Math.abs(Math.cos(B.axes[1].phi-th))?0:1; // v = the axis closest to mu
+      bd={om:B.axes[k].w,phi:B.axes[k].phi,wp:B.axes[1-k].w,cp:B.c,F:B.F};o.Dans=B.val}
+    o.Diso=EM.paraContacts(EM.form(1/d,0,d),m,0,0,e,d).val}
+  if(optD()){S.om=bd.om;let t=deg(wrap(bd.phi-th));if(Math.abs(t)>90)t-=Math.sign(t)*180;S.tilt=Math.abs(t)<1e-9?0:t}
+  o.third=optD()&&bd.F&&d>2&&Math.abs(bd.wp-(1-bd.om)/(d-1))>1e-4;o.bd=bd; // the optimal design needs a third weight
+  o.phi=th+S.tilt*Math.PI/180;o.F=optD()&&bd.F?bd.F:EM.form(S.om,o.phi,d);o.cur=o.con(o.F);o.isoF=EM.form(1/d,0,d);o.iso=o.con(o.isoF);
+  o.sym=(S.tilt===0||Math.abs(S.om-1/d)<1e-12)&&(S.p!=='cap'||Math.abs(Math.sin(o.off))<1e-9); // invariant under the rotations about the axis of mu
+  o.at=S.p==='cap'?[Math.cos(S.al),Math.sin(S.al)]:[S.ans/m*S.mx,S.ans/m*S.my];return o}
+// ---- drawing
+function fit(c){const q=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*q)||c.height!==Math.round(h*q)){c.width=Math.round(w*q);c.height=Math.round(h*q)}const g=c.getContext('2d');g.setTransform(q,0,0,q,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+function draw(){const c=$('cv');if(!c.clientWidth)return;const[g,w,H]=fit(c),sc=w/(2*R),px=x=>w/2+x*sc,py=y=>H/2-y*sc;view={sc,w,H};
+  const path=(P,close)=>{P.forEach((p,i)=>i?g.lineTo(px(p[0]),py(p[1])):g.moveTo(px(p[0]),py(p[1])));if(close)g.closePath()},stroke=(col,lw,dash)=>{g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.stroke();g.setLineDash([])};
+  const ring=(s,col,lw,dash)=>{g.beginPath();g.arc(px(0),py(0),s*sc,0,7);stroke(col,lw,dash)},seg=(p,q,col,lw,dash)=>{g.beginPath();path([p,q]);stroke(col,lw,dash)};
+  const dot=(p,rad,f,o,lw=2)=>{g.beginPath();g.arc(px(p[0]),py(p[1]),rad,0,7);if(f){g.fillStyle=f;g.fill()}if(o)stroke(o,lw)};
+  const text=(t,p,dx,dy,col)=>{g.font='600 15px Literata,Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle=al(C.bg,.8);g.strokeText(t,px(p[0])+dx,py(p[1])+dy);g.fillStyle=col;g.fillText(t,px(p[0])+dx,py(p[1])+dy)};
+  const ell=(F,val,col,lw,fill,dash)=>{if(!(val>0))return;const t=(F.a+F.e)/2,q=Math.hypot((F.a-F.e)/2,F.b),a=.5*Math.atan2(2*F.b,F.a-F.e),r1=Math.min(60,Math.sqrt(val/(t+q))),r2=Math.min(60,Math.sqrt(val/Math.max(t-q,1e-9))),P=[];
+    for(let i=0;i<240;i++){const f=i*Math.PI/120,u=r1*Math.cos(f),v=r2*Math.sin(f);P.push([S.mx+u*Math.cos(a)-v*Math.sin(a),S.my+u*Math.sin(a)+v*Math.cos(a)])}g.beginPath();path(P,true);if(fill){g.fillStyle=fill;g.fill()}g.lineCap=dash?'round':'butt';stroke(col,lw,dash);g.lineCap='butt'};
+  const mu=[S.mx,S.my],u=[Math.cos(r.th),Math.sin(r.th)],good=r.cur.val>0;
+  if(shown('alt')){g.beginPath();g.rect(0,0,w,H);
+    if(S.p==='cap'){const P=[],T=8,b=Math.sqrt(2*S.eps*T+S.eps**2),ca=Math.cos(S.al),sa=Math.sin(S.al);for(let i=-150;i<=150;i++){const s=b*i/150,t=(s*s-S.eps**2)/(2*S.eps);P.push([t*ca-s*sa,t*sa+s*ca])}path(P,true);g.fillStyle=al(C.a2,.17);g.fill('evenodd');g.beginPath();path(P);stroke(C.a2,1.5)}
+    else{g.moveTo(px(r.s2),py(0));g.arc(px(0),py(0),r.s2*sc,0,2*Math.PI);if(r.s1>0){g.moveTo(px(r.s1),py(0));g.arc(px(0),py(0),r.s1*sc,0,2*Math.PI)}g.fillStyle=al(C.a2,.17);g.fill('evenodd');if(r.s1>0)ring(r.s1,C.a2,1.5);ring(r.s2,C.a2,1.5)}}
+  if(shown('axes')){seg([-R,0],[R,0],C.rule,1);seg([0,-R],[0,R],C.rule,1);text('0',[0,0],-10,12,C.mute)}
+  if(shown('sph'))ring(1,C.mute,1.3,[5,5]);
+  if(shown('cor')){g.beginPath();if(S.p==='cap')g.arc(px(0),py(0),sc,-(r.th+r.half),-(r.th-r.half));else path([Math.max(0,r.range[0]),r.range[1]].map(k=>[k*u[0],k*u[1]]));stroke(al(C.a4,.75),6)}
+  if(shown('isl'))ell(r.isoF,r.cur.val,al(C.a0,.9),2.6,null,[.1,6]);if(shown('iso'))ell(r.isoF,r.iso.val,C.a0,1.5);
+  if(shown('ell'))ell(r.F,r.cur.val,C.a1,2.4,al(C.a1,.13));
+  if(shown('dir')&&good){const v=[Math.cos(r.phi),Math.sin(r.phi)],q=[mu[0]+.5*v[0],mu[1]+.5*v[1]];seg([mu[0]-.5*v[0],mu[1]-.5*v[1]],q,C.a1,1.8,[2,4]);text('v',q,11*v[0],-11*v[1],C.a1)}
+  if(shown('con')){const pt=(p,col)=>p.z>0?dot([p.x,p.y],5,null,col):dot([p.x,p.y],5,col,C.bg,1.5);if(shown('iso'))r.iso.pts.forEach(p=>pt(p,C.a0));r.cur.pts.forEach(p=>pt(p,C.a2))}
+  // handles: they react to the pointer
+  const on=k=>(drag||hov)===k;
+  if(shown('par')){dot(mu,on('mu')?12:9,al(C.par,on('mu')?.45:.25),C.par);text('μ',mu,-19*u[1],-19*u[0],C.par)}
+  if(shown('ans')){if(on('ans'))dot(r.at,11,al(C.a3,.35),C.a3);dot(r.at,5.5,C.a3,C.bg);const k=S.p==='cap'?[r.at[0]*(r.m>1?-20:20),-r.at[1]*(r.m>1?-20:20)]:[19*u[1],19*u[0]];text(S.p==='cap'?'a':'i',r.at,...k,C.a3)}
+  drawStrip()}
+function drawStrip(){$('strip').style.display=S.p==='cap'?'none':'';if(S.p==='cap')return;const w=$('sv').clientWidth,X=v=>14+(w-28)*Math.min(R,Math.max(0,v))/R,bar=(a,b,y,h,f)=>'<rect x="'+a+'" y="'+y+'" width="'+Math.max(0,b-a)+'" height="'+h+'" fill="'+f+'"/>';
+  const red='color-mix(in srgb,var(--a2) 32%,transparent)',[lo,hi]=r.range;
+  $('sv').innerHTML='<text x="14" y="12">norms of the alternatives</text>'+bar(14,X(r.s1),18,9,red)+bar(X(r.s2),w-14,18,9,red)+'<path d="M14 38H'+(w-14)+'" stroke="var(--rule)"/>'+bar(X(lo),X(hi),35,6,'var(--a4)')
+   +[0,.5,1,1.5,2].map(t=>'<text x="'+X(t)+'" y="72" text-anchor="middle">'+t+'</text>').join('')+'<path d="M'+X(r.m)+' 16V52" stroke="var(--par)" stroke-width="2"/><text x="'+X(r.m)+'" y="'+12+'" text-anchor="middle" style="fill:var(--par)">‖μ‖</text>'
+   +'<circle cx="'+X(S.ans)+'" cy="38" r="7" fill="var(--a3)" stroke="var(--bg)" stroke-width="2"/><text x="'+X(S.ans)+'" y="60" text-anchor="middle" style="fill:var(--a3);font-weight:600">i</text>'}
+function plot(id,xs,ys,lab,mark,unit){const c=$(id);if(!c.clientWidth)return;const[g,w,H]=fit(c),l=48,b=24,x0=xs[0],x1=xs[xs.length-1],top=1.12*Math.max(1e-12,...ys.filter(Number.isFinite)),px=x=>l+(w-l-10)*(x-x0)/(x1-x0||1),py=y=>6+(H-b-6)*(1-y/top);
+  const nice=v=>{const p=10**Math.floor(Math.log10(v));return[1,2,5,10].map(k=>k*p).find(k=>k>=v)},st=nice(top/4),sx=nice((x1-x0)/5),dec=s=>Math.max(0,-Math.floor(Math.log10(s)+1e-9)),n=(v,s)=>v.toFixed(dec(s)).replace(/^-(?=0(\.0*)?$)/,'').replace('-','−');
+  g.font='13px Literata,Georgia,serif';g.strokeStyle=C.rule;g.fillStyle=C.mute;g.textAlign='right';for(let k=0;k*st<=top;k++){g.beginPath();g.moveTo(l,py(k*st));g.lineTo(w-10,py(k*st));g.stroke();g.fillText(k?n(k*st,st):'0',l-5,py(k*st)+4)}
+  g.textAlign='center';const wl=g.measureText(lab).width+14;for(let k=Math.ceil(x0/sx-1e-9);k*sx<=x1+1e-9;k++)if(px(k*sx)<w-wl-6)g.fillText(n(k*sx,sx)+(unit||''),px(k*sx),H-6);g.textAlign='right';g.fillText(lab,w-8,H-6);
+  g.beginPath();xs.forEach((x,i)=>i?g.lineTo(px(x),py(ys[i])):g.moveTo(px(x),py(ys[i])));g.strokeStyle=C.a1;g.lineWidth=2.2;g.stroke();
+  if(mark[0]>=x0&&mark[0]<=x1){g.setLineDash([3,3]);g.strokeStyle=mark[2];g.lineWidth=1.5;g.beginPath();g.moveTo(px(mark[0]),6);g.lineTo(px(mark[0]),H-b);g.stroke();g.setLineDash([]);g.beginPath();g.arc(px(mark[0]),py(mark[1]),5,0,7);g.fillStyle=mark[2];g.fill()}}
+function charts(){const{m,d}=r,e=S.eps,N=(n,f)=>Array.from({length:n+1},(_,k)=>f(k/n)),root=v=>Math.sqrt(Math.max(0,v)/2);
+  if(S.p!=='cap'){const[a,b]=r.range,xs=N(80,t=>Math.max(1e-6,a)+(b-Math.max(1e-6,a))*t);plot('c1',xs,xs.map(i=>root(EM.bestOmegaRing(m,...EM.radii(S.p,i,e),d)[1])),'answer i',[S.ans,root(r.Dans),C.a3])}
+  else{const xs=N(24,t=>r.half*(2*t-1));plot('c1',xs.map(deg),xs.map(a=>root(EM.bestDesignAll(G=>EM.paraContacts(G,m,0,a,e,d).val,d,true).val)),'angle to μ',[deg(r.off),root(r.Dans),C.a3],'°')}
+  if(simple())return;const b=r.bd,ws=N(80,t=>.003+.994*t); // third weight: the other directions keep their proportions
+  plot('c2',ws,ws.map(w=>r.con(r.third?EM.form3(w,(1-w)*b.wp/(1-b.om),r.phi,(1-w)*b.cp/(1-b.om)):EM.form(w,r.phi,d)).val/2),'ω',[S.om,r.cur.val/2,C.a1])}
+// ---- texts
+function texts(){const{m,d}=r,e=S.eps,cap=S.p==='cap',pc=x=>(100*x).toFixed(x<.1?1:0)+'%',n=r.cur.pts.length,out=r.cur.pts.filter(p=>p.z>0).length,inn=cap?0:r.cur.pts.filter(p=>Math.hypot(p.x,p.y)<m).length,name=cap?'a':'i';
+  const share=d===2?'The orthogonal direction gets the rest':'The '+(d-1)+' orthogonal directions share the rest equally';let t;
+  if(!r.ok)t='<b style="color:var(--a2)">This answer is wrong</b>: μ itself is one of its alternatives, so no design can certify it.';
+  else{t='<b>The ellipse stops at '+(n===1?'one closest alternative':n+' closest alternatives')+'</b>'+(cap?'.':n===1?', of '+(inn?'smaller':'larger')+' norm.':': '+[inn?inn+' of smaller norm':'',n-inn?n-inn+' of larger norm':''].filter(Boolean).join(' and ')+'.');
+    if(out)t+=' The hollow dot is off this plane, and drawn at its projection.';
+    const tilted=r.cur.pts.some(p=>p.z===0&&Math.abs(p.y*Math.cos(r.th)-p.x*Math.sin(r.th))>1e-6);if(r.sym&&d>2&&tilted)t+=' The two tilted ones belong to a whole sphere of closest alternatives about the axis of μ.';
+    if(!optD()&&r.cur.val<r.Dans*(1-1e-4))t+=' This design needs '+fmt(r.Dans/r.cur.val)+' times as many samples as the optimal one for this answer.'}
+  $('msg').innerHTML=t;
+  const w=cap?r.best.om:r.best.om;
+  t=cap?(r.half>=Math.PI-1e-9?'Here '+eq('‖μ‖ ≤ ε/2')+': every action is ε-best.':'The ε-best actions are those within '+fmt(deg(r.half))+'° of μ. The best one to certify is the direction of μ.')
+    :'The best answer is '+eq('i = '+fmt(r.best.i,4))+(Math.abs(r.best.i/m-1)<2e-3?', almost exactly ‖μ‖.':r.best.i<m?', a little below ‖μ‖.':', a little above ‖μ‖.');
+  t+=' Its optimal design plays the direction of μ with probability '+eq('ω = '+pc(w))+'. '+share+'.';
+  if(S.p==='add'&&m<=2*e)t+=' Here '+eq('‖μ‖ ≤ 2ε')+': some correct answers have no alternative of smaller norm.';
+  if(r.ok&&r.Dans<r.Dmu*(1-1e-4))t+=' <b>The answer '+name+' chosen here needs '+fmt(r.Dmu/r.Dans)+' times as many samples as the best one</b>, even with its own optimal design.';
+  if(r.third)t+=' That design has three weights: '+pc(r.bd.om)+' on v, '+pc(r.bd.wp)+' on the direction of this plane orthogonal to v, and '+pc(r.bd.cp)+' on '+(d===3?'the third direction.':'each other direction.');
+  $('pred').innerHTML=t;
+  const row=(k,v,c)=>'<tr class="'+(c||'')+'"><td>'+k+'</td><td>'+v+'</td></tr>',h=S.p==='mult'?e:e/m,sc=S.p==='mult'?(e*m)**2:e*e;
+  $('tb').innerHTML=row('correct answers',cap?'±'+fmt(deg(r.half))+'° around μ':eq('['+fmt(Math.max(0,r.range[0]))+', '+fmt(r.range[1])+']'))
+   +row(eq('D<sub>V</sub>(μ, ¬'+name+')')+', this design',fmt(r.cur.val/2),'adv')+row(eq('D(μ, ¬'+name+')')+', best design',fmt(r.Dans/2))+row(eq('D(μ)')+', best answer and design',fmt(r.Dmu/2))
+   +row('sample complexity '+eq('T*(μ) = 1/D(μ)'),fmt(2/r.Dmu),'on')+row('isotropic design: '+eq('T<sub>iso</sub> / T*'),fmt(r.Dmu/r.Diso),'adv')
+   +(cap?'':row(eq('2D(μ) / '+(S.p==='mult'?'(ε‖μ‖)²':'ε²'))+' and its bounds',eq(fmt((1+h)/(1+d*h))+' ≤ '+fmt(r.Dmu/sc)+' ≤ 1'),'adv'))}
+// ---- interface
+const icon=k=>'<svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true">'+{alt:'<rect width="26" height="16" fill="var(--a2)" opacity=".25"/><path d="M0 15H26" stroke="var(--a2)" stroke-width="2"/>',ell:'<ellipse cx="13" cy="8" rx="11" ry="6" fill="var(--a1)" fill-opacity=".15" stroke="var(--a1)" stroke-width="2"/>',dir:'<path d="M1 8H25" stroke="var(--a1)" stroke-width="2" stroke-dasharray="2 4"/>',par:'<circle cx="13" cy="8" r="5.5" fill="var(--par)" fill-opacity=".25" stroke="var(--par)" stroke-width="2"/>',ans:'<circle cx="13" cy="8" r="5" fill="var(--a3)"/>',cor:'<path d="M2 8H24" stroke="var(--a4)" stroke-width="5"/>',con:'<circle cx="8" cy="8" r="4" fill="var(--a2)"/><circle cx="19" cy="8" r="4" fill="var(--a2)"/>',sph:'<circle cx="13" cy="8" r="7" fill="none" stroke="var(--mute)" stroke-width="1.4" stroke-dasharray="3 3"/>',iso:'<circle cx="13" cy="8" r="7" fill="none" stroke="var(--a0)" stroke-width="1.6"/>',isl:'<circle cx="13" cy="8" r="7" fill="none" stroke="var(--a0)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray=".1 4.3"/>',axes:'<path d="M2 8H24M13 1V15" stroke="var(--mute)"/>'}[k]+'</svg>';
+const press=(q,f)=>document.querySelectorAll(q).forEach(b=>b.setAttribute('aria-pressed',f(b))),set=(id,v,t)=>{$(id).value=v;$(id+'o').textContent=t};
+function legend(){$('leg').innerHTML=LAY.filter(l=>!simple()||!l[2]||l[0]==='axes').map(l=>'<label><input type="checkbox" data-l="'+l[0]+'" '+(S.show[l[0]]?'checked':'')+'>'+icon(l[0])+'<span>'+(l[0]==='ans'?(S.p==='cap'?'answer a':'answer i, on the ray of μ'):l[1])+'</span></label>').join('');
+  $('leg').querySelectorAll('input').forEach(i=>i.onchange=()=>{S.show[i.dataset.l]=i.checked;draw();save()})}
+function ui(){const I=INST[S.p][S.inst],cap=S.p==='cap',two=v=>v.toFixed(2).replace('-','−');document.body.className=S.mode;press('[data-m]',b=>b.dataset.m===S.mode);press('[data-p]',b=>b.dataset.p===S.p);
+  $('inst').innerHTML=list().map(([k,v])=>'<option value="'+k+'">'+v.n+'</option>').join('')+(S.mod?'<option value="custom">'+I.n+' (modified)</option>':'');$('inst').value=S.mod?'custom':S.inst;$('rinst').hidden=!S.mod;$('desc').textContent=S.mod?'Modified from: '+I.n+'.':I.d;
+  set('m1',S.mx,two(S.mx));set('m2',S.my,two(S.my));set('eps',S.eps,S.eps.toFixed(2));set('dim',S.d,S.d);set('om',S.om,S.om.toFixed(3));set('tilt',S.tilt,(Math.round(S.tilt)+'°').replace('-','−'));
+  const a=$('ans');$('ansl').textContent=cap?'answer a, angle':'answer i';a.min=cap?-180:.01;a.max=cap?180:R;a.step=cap?.5:.001;const v=cap?deg(wrap(S.al)):S.ans;set('ans',v,cap?(Math.round(v)+'°').replace('-','−'):v.toFixed(3));$('optA').checked=S.optA;$('optD').checked=S.optD;
+  $('c1t').innerHTML=eq('√D(μ, ¬'+(cap?'a':'i')+')')+' against the answer';$('theme').textContent=document.documentElement.dataset.theme==='dark'?'Light':'Dark'}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,theme:document.documentElement.dataset.theme}))}catch(e){}};
+function update(){r=compute();ui();draw();texts();clearTimeout(timer);timer=setTimeout(charts,80);save()}
+const all=()=>{legend();update()};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;if(simple()&&INST[S.p][S.inst].adv){S.inst=first();if(!S.mod)load()}all()});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{if(S.p===b.dataset.p)return;S.p=b.dataset.p;S.inst=first();S.ans=S.al=null;S.optA=S.optD=true;if(!S.mod)load();all()}); // a modified mu, eps and d are kept, to compare the problems
+$('inst').onchange=e=>{if(INST[S.p][e.target.value]){S.inst=e.target.value;load()}};$('rinst').onclick=load;$('def').onclick=()=>{S=DEF();load();legend()};
+$('theme').onclick=()=>{const t=document.documentElement.dataset;t.theme=t.theme==='dark'?'light':'dark';css();update()};
+const move=(x,y)=>{const n=Math.hypot(x,y),k=n>2.25?2.25/n:1;S.mx=Math.round(x*k*100)/100;S.my=Math.round(y*k*100)/100;if(Math.hypot(S.mx,S.my)<.05){S.mx=.05;S.my=0}};
+$('m1').oninput=e=>{move(+e.target.value,S.my);touch()};$('m2').oninput=e=>{move(S.mx,+e.target.value);touch()};$('eps').oninput=e=>{S.eps=+e.target.value;touch()};$('dim').oninput=e=>{S.d=+e.target.value;touch()};
+$('ans').oninput=e=>{S.optA=false;if(S.p==='cap')S.al=+e.target.value*Math.PI/180;else S.ans=+e.target.value;touch()}; // moving a slider takes over from "always the best"
+$('om').oninput=e=>{S.optD=false;S.om=+e.target.value;touch()};$('tilt').oninput=e=>{S.optD=false;S.tilt=+e.target.value;touch()};
+$('optA').onchange=e=>{S.optA=e.target.checked;touch()};$('optD').onchange=e=>{S.optD=e.target.checked;touch()};
+const cv=$('cv'),pos=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left-view.w/2)/view.sc,-(e.clientY-b.top-view.H/2)/view.sc]};
+const over=e=>{const p=pos(e),f=q=>Math.hypot(p[0]-q[0],p[1]-q[1])*view.sc,a=f([S.mx,S.my]),b=f(r.at);return Math.min(a,b)>24?null:b<a?'ans':'mu'};
+cv.onpointerdown=e=>{drag=over(e);if(drag){cv.setPointerCapture(e.pointerId);e.preventDefault();draw()}};
+cv.onpointermove=e=>{if(!drag){const h=over(e);cv.style.cursor=h?'grab':'default';if(h!==hov){hov=h;draw()}return}cv.style.cursor='grabbing';const[x,y]=pos(e);
+  if(drag==='mu')move(x,y);else{S.optA=false;if(S.p==='cap')S.al=Math.atan2(y,x);else S.ans=Math.min(R,Math.max(.01,(x*S.mx+y*S.my)/r.m))}touch()};
+cv.onpointerup=cv.onpointercancel=()=>{drag=null;draw()};cv.onpointerleave=()=>{if(!drag){hov=null;draw()}};
+const st=$('strip');let sd=false;const smove=e=>{if(!sd)return;const b=st.getBoundingClientRect();S.optA=false;S.ans=Math.min(R,Math.max(.01,(e.clientX-b.left-14)/(b.width-28)*R));touch()};
+st.onpointerdown=e=>{sd=true;st.setPointerCapture(e.pointerId);smove(e)};st.onpointermove=smove;st.onpointerup=st.onpointercancel=()=>{sd=false};
+new ResizeObserver(()=>{draw();charts()}).observe(document.querySelector('.plate'));
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&INST[o.S.p]&&INST[o.S.p][o.S.inst]){const D=DEF();S={...D,...o.S,show:{...D.show,...o.S.show}};document.documentElement.dataset.theme=o.theme==='light'?'light':'dark'}}catch(e){}
+css();if(S.mod)update();else load();legend();
+</script></body></html>
